@@ -12,6 +12,8 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
   <!-- Font Awesome Icons -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <!-- FFmpeg UMD -->
+  <script src="https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/umd/ffmpeg.js"></script>
   <script>
     tailwind.config = {
       darkMode: 'class',
@@ -175,7 +177,7 @@
             <button id="btn-add-more" type="button" class="px-2.5 py-1 rounded bg-zinc-800 hover:bg-zinc-700 text-xs text-zinc-200 border border-zinc-700 transition flex items-center gap-1">
               <i class="fa-solid fa-plus text-[10px]"></i> 追加
             </button>
-            <button id="btn-reverse-order" type="button" title="順序を反転" class="px-2 py-1 rounded bg-zinc-800 hover:bg-zinc-700 text-xs text-zinc-300 border border-zinc-700 transition">
+            <button id="btn-reverse-order" type="button" title="順序を反転" class="px-2.5 py-1 rounded bg-zinc-800 hover:bg-zinc-700 text-xs text-zinc-300 border border-zinc-700 transition">
               <i class="fa-solid fa-arrow-down-up-across-line"></i>
             </button>
             <button id="btn-clear-all" type="button" class="px-2.5 py-1 rounded bg-rose-950/50 hover:bg-rose-900/70 text-xs text-rose-300 border border-rose-800/60 transition flex items-center gap-1">
@@ -415,8 +417,9 @@
           <pre class="bg-zinc-950 p-3 rounded-lg border border-studio-border font-mono text-[11px] text-zinc-300">your-folder/
 ├── index.html          (このファイル)
 └── core/               (新規作成フォルダ)
-    ├── ffmpeg-core.js   (@ffmpeg/core@0.12.6/dist/umd/ffmpeg-core.js)
-    └── ffmpeg-core.wasm (@ffmpeg/core@0.12.6/dist/umd/ffmpeg-core.wasm)</pre>
+    ├── ffmpeg-core.js
+    ├── ffmpeg-core.wasm
+    └── 814.ffmpeg.js   (UMD版ワーカー用チャンク)</pre>
         </div>
       </div>
 
@@ -429,7 +432,7 @@
   </div>
 
   <!-- アプリケーションロジック -->
-  <script type="module">
+  <script>
     const CODEC_CONFIGS = {
       mp3: {
         ext: 'mp3',
@@ -1252,7 +1255,6 @@
         cursor += dur;
         if (gapSec > 0) {
           if (targetTotalSec <= cursor + gapSec) {
-            // 無音区間の途中へシーク
             clearGapTimers();
             el.audioPlayer.pause();
             state.isPreviewQueue = true;
@@ -1277,7 +1279,7 @@
       }
     }
 
-    // FFmpeg.wasm 初期化（ローカル ./core/ 優先 → CDN フォールバック）
+    // FFmpeg UMD 初期化（ワーカー＆コアをローカル ./core/ 優先 → CDN フォールバックで Blob URL 化）
     function setEngineBadge(status, text) {
       el.engineText.textContent = text;
       el.engineDot.className = 'w-2 h-2 rounded-full ' + (
@@ -1291,20 +1293,30 @@
       el.ffmpegLogBox.scrollTop = el.ffmpegLogBox.scrollHeight;
     }
 
-    async function loadAssetAsBlobUrl(localUrl, cdnUrl, mimeType) {
+    async function loadAssetAsBlobUrl(localUrl, cdnUrl, mimeType, transformTextFn = null) {
+      let buf = null;
       try {
         const res = await fetch(localUrl);
         if (res.ok) {
-          const buf = await res.arrayBuffer();
-          return URL.createObjectURL(new Blob([buf], { type: mimeType }));
+          buf = await res.arrayBuffer();
         }
       } catch (_) {}
-      const cdnRes = await fetch(cdnUrl);
-      if (!cdnRes.ok) {
-        throw new Error(`アセット取得失敗: ${cdnUrl}`);
+
+      if (!buf) {
+        const cdnRes = await fetch(cdnUrl);
+        if (!cdnRes.ok) {
+          throw new Error(`アセット取得失敗: ${cdnUrl}`);
+        }
+        buf = await cdnRes.arrayBuffer();
       }
-      const cdnBuf = await cdnRes.arrayBuffer();
-      return URL.createObjectURL(new Blob([cdnBuf], { type: mimeType }));
+
+      if (typeof transformTextFn === 'function') {
+        const text = new TextDecoder().decode(buf);
+        const rewritten = transformTextFn(text);
+        return URL.createObjectURL(new Blob([rewritten], { type: mimeType }));
+      }
+
+      return URL.createObjectURL(new Blob([buf], { type: mimeType }));
     }
 
     async function ensureFFmpegLoaded() {
@@ -1314,8 +1326,12 @@
       el.progressPanel.classList.remove('hidden');
       el.progressStatusText.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> FFmpeg WebAssembly エンジンを初期化中...';
 
-      const { FFmpeg } = await import('https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/esm/index.js');
-      const ffmpeg = new FFmpeg();
+      const FFmpegCtor = window.FFmpegWASM?.FFmpeg;
+      if (!FFmpegCtor) {
+        throw new Error('FFmpeg UMD スクリプトが読み込まれていません。');
+      }
+
+      const ffmpeg = new FFmpegCtor();
 
       ffmpeg.on('log', ({ message }) => {
         appendLog(message);
@@ -1327,18 +1343,27 @@
         el.progressBar.style.width = `${pct}%`;
       });
 
+      const workerChunkCdnBase = 'https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/umd/';
+      const classWorkerURL = await loadAssetAsBlobUrl(
+        './core/814.ffmpeg.js',
+        `${workerChunkCdnBase}814.ffmpeg.js`,
+        'text/javascript',
+        (code) => code.replaceAll('./814.ffmpeg.js', `${workerChunkCdnBase}814.ffmpeg.js`)
+      );
+
       const coreURL = await loadAssetAsBlobUrl(
         './core/ffmpeg-core.js',
         'https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.6/dist/umd/ffmpeg-core.js',
         'text/javascript'
       );
+
       const wasmURL = await loadAssetAsBlobUrl(
         './core/ffmpeg-core.wasm',
         'https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.6/dist/umd/ffmpeg-core.wasm',
         'application/wasm'
       );
 
-      await ffmpeg.load({ coreURL, wasmURL });
+      await ffmpeg.load({ classWorkerURL, coreURL, wasmURL });
 
       state.ffmpeg = ffmpeg;
       state.ffmpegLoaded = true;
@@ -1452,6 +1477,7 @@
         showToast('音声の結合が完了しました！', 'success');
       } catch (err) {
         console.error('結合処理エラー:', err);
+        setEngineBadge('error', 'FFmpeg エラー');
         appendLog(`[ERROR] ${err?.message || String(err)}`);
         el.progressStatusText.innerHTML = '<i class="fa-solid fa-circle-exclamation text-rose-400"></i> エラーが発生しました';
         showToast(`結合に失敗しました: ${err?.message || '不明なエラー'}`, 'error');
