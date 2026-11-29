@@ -38,7 +38,6 @@
     };
   </script>
   <style>
-    /* カスタムスクロールバー */
     ::-webkit-scrollbar {
       width: 6px;
       height: 6px;
@@ -53,7 +52,6 @@
     ::-webkit-scrollbar-thumb:hover {
       background: #434354;
     }
-    /* ドラッグ中の視覚効果 */
     .track-item.dragging {
       opacity: 0.45;
       border-color: #6366f1;
@@ -65,7 +63,6 @@
     .track-item.drag-over-bottom {
       border-bottom: 2px solid #6366f1;
     }
-    /* レンジスライダーカスタマイズ */
     input[type="range"] {
       -webkit-appearance: none;
       background: transparent;
@@ -108,13 +105,11 @@
     </div>
 
     <div class="flex items-center gap-2.5">
-      <!-- FFmpeg エンジンステータスバッジ -->
       <div id="engine-status" class="flex items-center gap-2 px-2.5 py-1 rounded-md bg-zinc-900 border border-studio-border text-xs">
         <span id="engine-dot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
         <span id="engine-text" class="text-zinc-300 font-medium">エンジン待機中</span>
       </div>
 
-      <!-- ローカル実行ガイドボタン -->
       <button id="btn-open-guide" type="button" class="px-3 py-1.5 rounded-md bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-xs font-medium text-zinc-200 transition flex items-center gap-1.5">
         <i class="fa-solid fa-laptop-code text-indigo-400"></i>
         <span>ローカル実行ガイド</span>
@@ -122,7 +117,7 @@
     </div>
   </header>
 
-  <!-- file:// プロトコル警告バナー（直開き時のみ表示） -->
+  <!-- file:// プロトコル警告バナー -->
   <div id="file-protocol-warning" class="hidden bg-amber-950/80 border-b border-amber-700/60 px-4 py-2.5 text-xs text-amber-200 flex items-center justify-between gap-4">
     <div class="flex items-center gap-2.5">
       <i class="fa-solid fa-triangle-exclamation text-amber-400 text-base"></i>
@@ -138,13 +133,13 @@
   <!-- メインワークスペース -->
   <main class="flex-1 max-w-[1600px] w-full mx-auto p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
 
-    <!-- 左カラム：ドロップゾーン・トラックリスト・プレビュープレイヤー (7〜8カラム) -->
+    <!-- 左カラム：ドロップゾーン・トラックリスト・プレビュープレイヤー -->
     <section class="lg:col-span-7 xl:col-span-8 flex flex-col gap-3">
 
-      <!-- ドロップゾーン & クイックアクション -->
-      <div id="drop-zone" class="relative group rounded-xl border-2 border-dashed border-studio-border hover:border-indigo-500/70 bg-studio-panel/70 hover:bg-indigo-950/10 transition-all p-5 text-center cursor-pointer">
+      <!-- ドロップゾーン -->
+      <div id="drop-zone" class="relative group rounded-xl border-2 border-dashed border-studio-border hover:border-indigo-500/70 bg-studio-panel/70 hover:bg-indigo-950/10 transition-all p-5 text-center cursor-pointer select-none">
         <input id="file-input" type="file" multiple accept="audio/*,video/*,.mp3,.wav,.m4a,.aac,.ogg,.opus,.flac,.aiff,.aif,.wma,.ac3,.mp4,.mov,.webm,.mkv,.avi" class="hidden" />
-        <div class="flex flex-col sm:flex-row items-center justify-center gap-4">
+        <div class="flex flex-col sm:flex-row items-center justify-center gap-4 pointer-events-none">
           <div class="w-11 h-11 rounded-full bg-zinc-800/90 group-hover:bg-indigo-500/20 border border-zinc-700 group-hover:border-indigo-500/40 flex items-center justify-center transition">
             <i class="fa-solid fa-file-audio text-lg text-indigo-400"></i>
           </div>
@@ -159,7 +154,7 @@
         </div>
       </div>
 
-      <!-- トラックリストヘッダー・ツールバー -->
+      <!-- トラックリスト -->
       <div class="bg-studio-panel border border-studio-border rounded-xl overflow-hidden flex flex-col">
         <div class="px-3.5 py-2.5 bg-studio-card border-b border-studio-border flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-3">
@@ -188,9 +183,7 @@
           </div>
         </div>
 
-        <!-- トラック一覧コンテナ -->
         <div id="track-list-container" class="divide-y divide-studio-border/60 max-h-[380px] overflow-y-auto min-h-[180px] flex flex-col">
-          <!-- 空状態プレースホルダー -->
           <div id="empty-state" class="flex-1 flex flex-col items-center justify-center py-12 px-4 text-center text-zinc-500">
             <i class="fa-solid fa-layer-group text-2xl mb-2 text-zinc-600"></i>
             <p class="text-xs font-medium text-zinc-400">まだ音声ファイルが追加されていません</p>
@@ -215,12 +208,10 @@
           </div>
         </div>
 
-        <!-- リアルタイム波形・スペクトラム Canvas -->
         <div class="relative h-14 bg-zinc-950 rounded-lg border border-studio-border overflow-hidden">
           <canvas id="visualizer-canvas" class="w-full h-full block"></canvas>
         </div>
 
-        <!-- コントロールバー & シークバー -->
         <div class="flex items-center gap-3">
           <button id="btn-player-toggle" type="button" disabled class="w-9 h-9 rounded-full bg-indigo-600 hover:bg-indigo-500 disabled:bg-zinc-800 disabled:text-zinc-600 text-white flex items-center justify-center transition shrink-0 shadow">
             <i id="icon-player-toggle" class="fa-solid fa-play text-xs ml-0.5"></i>
@@ -240,10 +231,9 @@
       </div>
     </section>
 
-    <!-- 右カラム：エンコード設定・無音挿入・結合実行・出力ダウンロード (5〜4カラム) -->
+    <!-- 右カラム：エンコード設定・無音挿入・結合実行・出力ダウンロード -->
     <aside class="lg:col-span-5 xl:col-span-4 flex flex-col gap-3">
 
-      <!-- 出力設定パネル -->
       <div class="bg-studio-panel border border-studio-border rounded-xl p-4 flex flex-col gap-4">
         <div class="flex items-center justify-between border-b border-studio-border pb-2.5">
           <h2 class="text-xs font-bold uppercase tracking-wider text-zinc-200 flex items-center gap-2">
@@ -255,7 +245,6 @@
           </button>
         </div>
 
-        <!-- 出力コーデック選択 -->
         <div class="flex flex-col gap-1.5">
           <label for="setting-codec" class="text-xs font-medium text-zinc-300 flex items-center justify-between">
             <span>出力フォーマット / コーデック</span>
@@ -272,7 +261,6 @@
           </select>
         </div>
 
-        <!-- ビットレート & サンプリングレート (2列グリッド) -->
         <div class="grid grid-cols-2 gap-3">
           <div id="bitrate-wrapper" class="flex flex-col gap-1.5">
             <label for="setting-bitrate" class="text-xs font-medium text-zinc-300">ビットレート</label>
@@ -298,7 +286,6 @@
           </div>
         </div>
 
-        <!-- チャンネル数 & トラック間の無音挿入 -->
         <div class="grid grid-cols-2 gap-3">
           <div class="flex flex-col gap-1.5">
             <label for="setting-channels" class="text-xs font-medium text-zinc-300">チャンネル構成</label>
@@ -320,7 +307,6 @@
           </div>
         </div>
 
-        <!-- 出力ファイル名 -->
         <div class="flex flex-col gap-1.5">
           <label for="setting-filename" class="text-xs font-medium text-zinc-300">出力ファイル名</label>
           <div class="flex items-center bg-zinc-900 border border-studio-border focus-within:border-indigo-500 rounded-lg overflow-hidden">
@@ -329,7 +315,6 @@
           </div>
         </div>
 
-        <!-- 結合実行ボタン -->
         <button id="btn-merge" type="button" disabled class="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-indigo-600 to-indigo-500 hover:from-indigo-500 hover:to-indigo-400 disabled:from-zinc-800 disabled:to-zinc-800 disabled:text-zinc-500 text-white font-bold text-sm shadow-lg shadow-indigo-600/20 disabled:shadow-none transition flex items-center justify-center gap-2 cursor-pointer disabled:cursor-not-allowed">
           <i class="fa-solid fa-wand-magic-sparkles"></i>
           <span id="btn-merge-label">2つ以上のファイルを追加してください</span>
@@ -349,7 +334,6 @@
           <div id="progress-bar" class="h-full bg-gradient-to-r from-indigo-500 to-emerald-400 transition-all duration-200" style="width: 0%"></div>
         </div>
 
-        <!-- 折りたたみ可能なFFmpegコンソールログ -->
         <details class="text-[11px] text-zinc-400">
           <summary class="cursor-pointer hover:text-zinc-200 select-none flex items-center gap-1">
             <span>FFmpeg 実行ログを表示</span>
@@ -445,10 +429,6 @@
 
   <!-- アプリケーションロジック -->
   <script type="module">
-    /**
-     * コーデック定義マスター
-     * FFmpeg引数・拡張子・ビットレート可否を一元管理
-     */
     const CODEC_CONFIGS = {
       mp3: {
         ext: 'mp3',
@@ -501,11 +481,15 @@
       }
     };
 
+    const SUPPORTED_EXTENSIONS = new Set([
+      'mp3', 'wav', 'm4a', 'aac', 'ogg', 'oga', 'opus', 'flac', 'aiff', 'aif', 'wma', 'ac3', 'amr', 'mka',
+      'mp4', 'm4v', 'mov', 'webm', 'mkv', 'avi', 'flv', '3gp'
+    ]);
+
     const STORAGE_KEY = 'audio_combiner_studio_settings_v1';
 
-    // アプリケーション状態
     const state = {
-      tracks: [], // { id, file, name, ext, size, duration, objectUrl }
+      tracks: [],
       selectedTrackId: null,
       playingTrackId: null,
       isPlayingResult: false,
@@ -517,7 +501,6 @@
       draggedIndex: null
     };
 
-    // DOM要素キャッシュ
     const el = {
       dropZone: document.getElementById('drop-zone'),
       fileInput: document.getElementById('file-input'),
@@ -527,7 +510,6 @@
       btnAddMore: document.getElementById('btn-add-more'),
       btnReverseOrder: document.getElementById('btn-reverse-order'),
       btnClearAll: document.getElementById('btn-clear-all'),
-      // 設定系
       settingCodec: document.getElementById('setting-codec'),
       codecTag: document.getElementById('codec-tag'),
       settingBitrate: document.getElementById('setting-bitrate'),
@@ -539,7 +521,6 @@
       settingFilename: document.getElementById('setting-filename'),
       filenameExt: document.getElementById('filename-ext'),
       btnResetSettings: document.getElementById('btn-reset-settings'),
-      // 実行・結果
       btnMerge: document.getElementById('btn-merge'),
       btnMergeLabel: document.getElementById('btn-merge-label'),
       progressPanel: document.getElementById('progress-panel'),
@@ -551,7 +532,6 @@
       resultMeta: document.getElementById('result-meta'),
       btnPlayResult: document.getElementById('btn-play-result'),
       btnDownloadResult: document.getElementById('btn-download-result'),
-      // プレイヤー・ビジュアライザー
       audioPlayer: document.getElementById('hidden-audio-player'),
       playerModeBadge: document.getElementById('player-mode-badge'),
       playerTitle: document.getElementById('player-title'),
@@ -563,16 +543,12 @@
       playerSeek: document.getElementById('player-seek'),
       playerVolume: document.getElementById('player-volume'),
       canvas: document.getElementById('visualizer-canvas'),
-      // エンジンステータス & モーダル
       engineDot: document.getElementById('engine-dot'),
       engineText: document.getElementById('engine-text'),
       guideModal: document.getElementById('guide-modal'),
       toastContainer: document.getElementById('toast-container')
     };
 
-    /**
-     * トースト通知表示（alert()の代替）
-     */
     function showToast(message, type = 'info') {
       const colors = {
         info: 'bg-zinc-900 border-zinc-700 text-zinc-100',
@@ -622,22 +598,56 @@
       return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
     }
 
-    /**
-     * ローカル設定の読み込み・保存
-     */
-    function loadSettings() {
-      try {
-        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
-        if (saved.codec && CODEC_CONFIGS[saved.codec]) el.settingCodec.value = saved.codec;
-        if (saved.bitrate) el.settingBitrate.value = saved.bitrate;
-        if (saved.samplerate) el.settingSamplerate.value = saved.samplerate;
-        if (saved.channels) el.settingChannels.value = saved.channels;
-        if (saved.gap !== undefined) el.settingGap.value = saved.gap;
-        if (saved.filename) el.settingFilename.value = saved.filename;
-      } catch (e) {
-        console.warn('設定の読み込みに失敗しました:', e);
+    function getFileExtension(filename) {
+      const idx = filename.lastIndexOf('.');
+      return idx >= 0 ? filename.slice(idx + 1).toLowerCase() : '';
+    }
+
+    function isMediaFile(file) {
+      const ext = getFileExtension(file.name);
+      if (file.type && (file.type.startsWith('audio/') || file.type.startsWith('video/'))) {
+        return true;
       }
-      syncCodecUI();
+      return SUPPORTED_EXTENSIONS.has(ext);
+    }
+
+    function probeMediaDuration(objectUrl) {
+      return new Promise((resolve) => {
+        const probe = document.createElement('audio');
+        probe.preload = 'metadata';
+        probe.src = objectUrl;
+        const cleanup = () => {
+          probe.removeAttribute('src');
+          probe.load();
+        };
+        const timer = setTimeout(() => {
+          cleanup();
+          resolve(0);
+        }, 2500);
+        probe.addEventListener('loadedmetadata', () => {
+          clearTimeout(timer);
+          const d = Number.isFinite(probe.duration) ? probe.duration : 0;
+          cleanup();
+          resolve(d);
+        }, { once: true });
+        probe.addEventListener('error', () => {
+          clearTimeout(timer);
+          cleanup();
+          resolve(0);
+        }, { once: true });
+      });
+    }
+
+    function syncCodecUI() {
+      const cfg = CODEC_CONFIGS[el.settingCodec.value] || CODEC_CONFIGS.mp3;
+      el.codecTag.textContent = cfg.ffmpegCodec;
+      el.filenameExt.textContent = `.${cfg.ext}`;
+      el.settingBitrate.disabled = cfg.lossless;
+      el.bitrateWrapper.classList.toggle('opacity-50', cfg.lossless);
+      if (el.btnDownloadResult) {
+        const baseName = (el.settingFilename.value || 'combined_audio').trim() || 'combined_audio';
+        el.btnDownloadResult.download = `${baseName}.${cfg.ext}`;
+      }
     }
 
     function saveSettings() {
@@ -652,690 +662,684 @@
         };
         localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
       } catch (e) {
-        // ストレージ制限時は無視
+        console.warn('設定の保存に失敗しました:', e);
       }
     }
 
-    function syncCodecUI() {
-      const codecKey = el.settingCodec.value;
-      const cfg = CODEC_CONFIGS[codecKey];
-      el.codecTag.textContent = cfg.ffmpegCodec;
-      el.filenameExt.textContent = `.${cfg.ext}`;
-
-      if (cfg.lossless) {
-        el.settingBitrate.disabled = true;
-        el.bitrateWrapper.classList.add('opacity-50');
-      } else {
-        el.settingBitrate.disabled = false;
-        el.bitrateWrapper.classList.remove('opacity-50');
+    function loadSettings() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+        if (saved.codec && CODEC_CONFIGS[saved.codec]) el.settingCodec.value = saved.codec;
+        if (saved.bitrate) el.settingBitrate.value = saved.bitrate;
+        if (saved.samplerate) el.settingSamplerate.value = saved.samplerate;
+        if (saved.channels) el.settingChannels.value = saved.channels;
+        if (saved.gap !== undefined) el.settingGap.value = saved.gap;
+        if (saved.filename) el.settingFilename.value = saved.filename;
+      } catch (e) {
+        console.warn('設定の読み込みに失敗しました:', e);
       }
-
-      const gapVal = parseFloat(el.settingGap.value) || 0;
+      const gapVal = Math.max(0, Math.min(30, parseFloat(el.settingGap.value) || 0));
       el.gapDisplay.textContent = `${gapVal.toFixed(1)} 秒`;
-      updateSummaryAndButton();
-      saveSettings();
+      syncCodecUI();
     }
 
-    /**
-     * メディアメタデータ（再生時間）の取得
-     * ブラウザ非対応コーデック（WMA/AC3等）でもエラーにせず登録可能にする
-     */
-    function probeMediaDuration(objectUrl) {
-      return new Promise((resolve) => {
-        const tempMedia = document.createElement('video');
-        tempMedia.preload = 'metadata';
-        const timer = setTimeout(() => {
-          tempMedia.src = '';
-          resolve(null);
-        }, 2500);
+    function updateSummaryAndMergeButton() {
+      const totalDuration = state.tracks.reduce((sum, t) => sum + (t.duration || 0), 0);
+      const gapSec = Math.max(0, parseFloat(el.settingGap.value) || 0);
+      const totalGap = state.tracks.length > 1 ? gapSec * (state.tracks.length - 1) : 0;
+      el.trackSummaryBadge.textContent = `${state.tracks.length} トラック • 合計 ${formatTime(totalDuration + totalGap)}`;
 
-        tempMedia.onloadedmetadata = () => {
-          clearTimeout(timer);
-          const dur = Number.isFinite(tempMedia.duration) ? tempMedia.duration : null;
-          tempMedia.src = '';
-          resolve(dur);
-        };
-        tempMedia.onerror = () => {
-          clearTimeout(timer);
-          tempMedia.src = '';
-          resolve(null); // ブラウザ非対応コーデックはFFmpegに任せる
-        };
-        tempMedia.src = objectUrl;
-      });
-    }
-
-    /**
-     * ファイル追加処理
-     */
-    async function addFiles(fileList) {
-      const files = Array.from(fileList);
-      if (!files.length) return;
-
-      for (const file of files) {
-        const id = crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}_${Math.random()}`;
-        const ext = (file.name.split('.').pop() || 'UNK').toUpperCase();
-        const objectUrl = URL.createObjectURL(file);
-        const duration = await probeMediaDuration(objectUrl);
-
-        state.tracks.push({
-          id,
-          file,
-          name: file.name,
-          ext,
-          size: file.size,
-          duration,
-          objectUrl
-        });
-
-        if (!state.selectedTrackId) {
-          state.selectedTrackId = id;
-        }
-      }
-
-      renderTrackList();
-      showToast(`${files.length} 件のファイルを追加しました`, 'success');
-    }
-
-    /**
-     * トラックリスト描画
-     */
-    function renderTrackList() {
-      // 既存のトラック要素を削除（emptyState以外）
-      Array.from(el.trackList.children).forEach(child => {
-        if (child.id !== 'empty-state') child.remove();
-      });
-
-      if (state.tracks.length === 0) {
-        el.emptyState.classList.remove('hidden');
+      if (state.isProcessing) {
+        el.btnMerge.disabled = true;
+        el.btnMergeLabel.textContent = '結合・エンコード処理中...';
+      } else if (state.tracks.length < 2) {
+        el.btnMerge.disabled = true;
+        el.btnMergeLabel.textContent = '2つ以上のファイルを追加してください';
       } else {
-        el.emptyState.classList.add('hidden');
+        el.btnMerge.disabled = false;
+        el.btnMergeLabel.textContent = `${state.tracks.length} ファイルを1つに結合する`;
+      }
+    }
 
-        state.tracks.forEach((track, index) => {
-          const isSelected = track.id === state.selectedTrackId;
-          const isPlaying = track.id === state.playingTrackId && !el.audioPlayer.paused;
-
-          const item = document.createElement('div');
-          item.className = `track-item group flex items-center gap-2.5 px-3 py-2 text-xs transition select-none cursor-pointer ${
-            isSelected ? 'bg-indigo-950/35' : 'hover:bg-studio-hover'
-          }`;
-          item.draggable = true;
-          item.dataset.index = index;
-          item.dataset.id = track.id;
-
-          const durationLabel = track.duration !== null
-            ? formatTime(track.duration)
-            : '<span class="text-amber-400/90" title="FFmpegで自動デコードされます">FFmpeg解析</span>';
-
-          item.innerHTML = `
-            <div class="text-zinc-600 group-hover:text-zinc-400 cursor-grab active:cursor-grabbing px-1" title="ドラッグして並び替え">
-              <i class="fa-solid fa-grip-vertical"></i>
-            </div>
-            <span class="w-5 text-center font-mono text-[11px] font-bold ${isSelected ? 'text-indigo-400' : 'text-zinc-500'}">
-              ${String(index + 1).padStart(2, '0')}
-            </span>
-            <button type="button" data-action="play" class="w-7 h-7 rounded-full flex items-center justify-center shrink-0 transition ${
-              isPlaying
-                ? 'bg-emerald-500 text-zinc-950 shadow shadow-emerald-500/30'
-                : 'bg-zinc-800 hover:bg-indigo-600 text-zinc-200 hover:text-white'
-            }" title="このトラックを試聴">
-              <i class="fa-solid ${isPlaying ? 'fa-pause' : 'fa-play'} text-[10px] ${isPlaying ? '' : 'ml-0.5'}"></i>
-            </button>
-            <div class="flex-1 min-w-0">
-              <div class="flex items-center gap-2">
-                <p class="font-medium text-zinc-100 truncate">${escapeHtml(track.name)}</p>
-                <span class="shrink-0 text-[10px] font-mono px-1.5 py-0.2 rounded bg-zinc-800 text-zinc-300 border border-zinc-700">${escapeHtml(track.ext)}</span>
-              </div>
-              <div class="flex items-center gap-3 text-[11px] font-mono text-zinc-400 mt-0.5">
-                <span>${durationLabel}</span>
-                <span>•</span>
-                <span>${formatBytes(track.size)}</span>
-              </div>
-            </div>
-            <div class="flex items-center gap-1 opacity-80 group-hover:opacity-100">
-              <button type="button" data-action="up" ${index === 0 ? 'disabled' : ''} class="w-6 h-6 rounded bg-zinc-800/80 hover:bg-zinc-700 disabled:opacity-30 text-zinc-300 flex items-center justify-center transition" title="上へ移動">
-                <i class="fa-solid fa-chevron-up text-[10px]"></i>
-              </button>
-              <button type="button" data-action="down" ${index === state.tracks.length - 1 ? 'disabled' : ''} class="w-6 h-6 rounded bg-zinc-800/80 hover:bg-zinc-700 disabled:opacity-30 text-zinc-300 flex items-center justify-center transition" title="下へ移動">
-                <i class="fa-solid fa-chevron-down text-[10px]"></i>
-              </button>
-              <button type="button" data-action="delete" class="w-6 h-6 rounded bg-zinc-800/80 hover:bg-rose-600 text-zinc-400 hover:text-white flex items-center justify-center transition ml-1" title="削除">
-                <i class="fa-solid fa-xmark text-[11px]"></i>
-              </button>
-            </div>
-          `;
-
-          // クリックイベント委譲
-          item.addEventListener('click', (e) => {
-            const btn = e.target.closest('button[data-action]');
-            state.selectedTrackId = track.id;
-            if (!btn) {
-              renderTrackList();
-              return;
-            }
-            e.stopPropagation();
-            const action = btn.dataset.action;
-            if (action === 'play') toggleTrackPreview(track);
-            if (action === 'up') moveTrack(index, index - 1);
-            if (action === 'down') moveTrack(index, index + 1);
-            if (action === 'delete') removeTrack(index);
-          });
-
-          // ドラッグ＆ドロップ並び替えイベント
-          item.addEventListener('dragstart', (e) => {
-            state.draggedIndex = index;
-            item.classList.add('dragging');
-            e.dataTransfer.effectAllowed = 'move';
-          });
-          item.addEventListener('dragend', () => {
-            item.classList.remove('dragging');
-            document.querySelectorAll('.track-item').forEach(el => {
-              el.classList.remove('drag-over-top', 'drag-over-bottom');
-            });
-            state.draggedIndex = null;
-          });
-          item.addEventListener('dragover', (e) => {
-            e.preventDefault();
-            if (state.draggedIndex === null || state.draggedIndex === index) return;
-            const rect = item.getBoundingClientRect();
-            const isTop = (e.clientY - rect.top) < rect.height / 2;
-            item.classList.toggle('drag-over-top', isTop);
-            item.classList.toggle('drag-over-bottom', !isTop);
-          });
-          item.addEventListener('dragleave', () => {
-            item.classList.remove('drag-over-top', 'drag-over-bottom');
-          });
-          item.addEventListener('drop', (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            if (state.draggedIndex === null || state.draggedIndex === index) return;
-            const rect = item.getBoundingClientRect();
-            const isTop = (e.clientY - rect.top) < rect.height / 2;
-            let targetIndex = isTop ? index : index + 1;
-            if (state.draggedIndex < targetIndex) targetIndex--;
-            moveTrack(state.draggedIndex, targetIndex);
-          });
-
-          el.trackList.appendChild(item);
-        });
+    function renderTrackList() {
+      if (state.tracks.length === 0) {
+        el.trackList.innerHTML = '';
+        el.trackList.appendChild(el.emptyState);
+        el.emptyState.classList.remove('hidden');
+        updateSummaryAndMergeButton();
+        return;
       }
 
-      updateSummaryAndButton();
+      el.emptyState.classList.add('hidden');
+      el.trackList.innerHTML = '';
+
+      state.tracks.forEach((track, idx) => {
+        const isSelected = track.id === state.selectedTrackId;
+        const isPlaying = track.id === state.playingTrackId && !el.audioPlayer.paused;
+        const isVideoExt = ['mp4', 'm4v', 'mov', 'webm', 'mkv', 'avi', 'flv', '3gp'].includes(track.ext);
+
+        const row = document.createElement('div');
+        row.draggable = true;
+        row.dataset.id = track.id;
+        row.dataset.index = idx;
+        row.className = `track-item group px-3 py-2 flex items-center gap-2.5 text-xs transition cursor-pointer select-none ${
+          isSelected ? 'bg-indigo-950/35 border-l-2 border-l-indigo-500' : 'hover:bg-studio-hover'
+        }`;
+
+        row.innerHTML = `
+          <span class="text-zinc-600 group-hover:text-zinc-400 cursor-grab active:cursor-grabbing px-1" title="ドラッグして並び替え">
+            <i class="fa-solid fa-grip-vertical"></i>
+          </span>
+          <span class="w-5 text-center font-mono text-[11px] text-zinc-500 shrink-0">${idx + 1}</span>
+          <div class="w-7 h-7 rounded-md ${isVideoExt ? 'bg-purple-500/15 text-purple-300 border-purple-500/30' : 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30'} border flex items-center justify-center shrink-0">
+            <i class="fa-solid ${isVideoExt ? 'fa-film' : 'fa-music'} text-[11px]"></i>
+          </div>
+          <div class="min-w-0 flex-1">
+            <div class="font-medium text-zinc-100 truncate">${escapeHtml(track.name)}</div>
+            <div class="text-[10px] font-mono text-zinc-500 flex items-center gap-2 mt-0.5">
+              <span class="uppercase">${escapeHtml(track.ext || 'file')}</span>
+              <span>•</span>
+              <span>${formatBytes(track.size)}</span>
+              <span>•</span>
+              <span>${track.duration > 0 ? formatTime(track.duration) : '時間不明'}</span>
+            </div>
+          </div>
+          <div class="flex items-center gap-1 shrink-0">
+            <button type="button" data-action="play" title="試聴" class="w-7 h-7 rounded-md ${isPlaying ? 'bg-indigo-600 text-white' : 'bg-zinc-800 hover:bg-zinc-700 text-zinc-300'} flex items-center justify-center transition">
+              <i class="fa-solid ${isPlaying ? 'fa-pause' : 'fa-play'} text-[10px]"></i>
+            </button>
+            <button type="button" data-action="up" title="上へ移動" ${idx === 0 ? 'disabled' : ''} class="w-7 h-7 rounded-md bg-zinc-800 hover:bg-zinc-700 disabled:opacity-30 text-zinc-300 flex items-center justify-center transition">
+              <i class="fa-solid fa-chevron-up text-[10px]"></i>
+            </button>
+            <button type="button" data-action="down" title="下へ移動" ${idx === state.tracks.length - 1 ? 'disabled' : ''} class="w-7 h-7 rounded-md bg-zinc-800 hover:bg-zinc-700 disabled:opacity-30 text-zinc-300 flex items-center justify-center transition">
+              <i class="fa-solid fa-chevron-down text-[10px]"></i>
+            </button>
+            <button type="button" data-action="remove" title="削除" class="w-7 h-7 rounded-md bg-zinc-800 hover:bg-rose-900/70 text-zinc-400 hover:text-rose-300 flex items-center justify-center transition">
+              <i class="fa-solid fa-xmark text-xs"></i>
+            </button>
+          </div>
+        `;
+
+        row.addEventListener('click', (e) => {
+          const actionBtn = e.target.closest('button[data-action]');
+          state.selectedTrackId = track.id;
+          if (actionBtn) {
+            e.stopPropagation();
+            const action = actionBtn.dataset.action;
+            if (action === 'play') togglePlayTrack(track.id);
+            else if (action === 'up') moveTrack(idx, idx - 1);
+            else if (action === 'down') moveTrack(idx, idx + 1);
+            else if (action === 'remove') removeTrack(idx);
+          } else {
+            renderTrackList();
+          }
+        });
+
+        // トラック並び替え用ドラッグイベント
+        row.addEventListener('dragstart', (e) => {
+          state.draggedIndex = idx;
+          row.classList.add('dragging');
+          if (e.dataTransfer) {
+            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.setData('text/plain', String(idx));
+          }
+        });
+
+        row.addEventListener('dragover', (e) => {
+          e.preventDefault();
+          if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+          const rect = row.getBoundingClientRect();
+          const midY = rect.top + rect.height / 2;
+          row.classList.remove('drag-over-top', 'drag-over-bottom');
+          if (e.clientY < midY) {
+            row.classList.add('drag-over-top');
+          } else {
+            row.classList.add('drag-over-bottom');
+          }
+        });
+
+        row.addEventListener('dragleave', () => {
+          row.classList.remove('drag-over-top', 'drag-over-bottom');
+        });
+
+        row.addEventListener('drop', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          row.classList.remove('drag-over-top', 'drag-over-bottom');
+          const fromIdx = state.draggedIndex !== null
+            ? state.draggedIndex
+            : parseInt(e.dataTransfer?.getData('text/plain') || '-1', 10);
+          if (fromIdx < 0 || fromIdx >= state.tracks.length) return;
+
+          const rect = row.getBoundingClientRect();
+          const insertAfter = e.clientY >= rect.top + rect.height / 2;
+          let toIdx = insertAfter ? idx + 1 : idx;
+          if (fromIdx < toIdx) toIdx -= 1;
+          moveTrack(fromIdx, toIdx);
+        });
+
+        row.addEventListener('dragend', () => {
+          state.draggedIndex = null;
+          row.classList.remove('dragging', 'drag-over-top', 'drag-over-bottom');
+        });
+
+        el.trackList.appendChild(row);
+      });
+
+      updateSummaryAndMergeButton();
     }
 
     function moveTrack(fromIdx, toIdx) {
-      if (toIdx < 0 || toIdx >= state.tracks.length || fromIdx === toIdx) return;
+      if (fromIdx === toIdx || fromIdx < 0 || toIdx < 0 || fromIdx >= state.tracks.length || toIdx >= state.tracks.length) {
+        return;
+      }
       const [moved] = state.tracks.splice(fromIdx, 1);
       state.tracks.splice(toIdx, 0, moved);
       renderTrackList();
     }
 
     function removeTrack(index) {
-      const [removed] = state.tracks.splice(index, 1);
-      if (removed) {
-        if (state.playingTrackId === removed.id) {
-          stopAudioPlayer();
-        }
-        URL.revokeObjectURL(removed.objectUrl);
+      const target = state.tracks[index];
+      if (!target) return;
+      if (state.playingTrackId === target.id) {
+        stopPlayback();
       }
-      if (state.selectedTrackId === removed?.id) {
+      if (target.objectUrl) {
+        URL.revokeObjectURL(target.objectUrl);
+      }
+      state.tracks.splice(index, 1);
+      if (state.selectedTrackId === target.id) {
         state.selectedTrackId = state.tracks[0]?.id || null;
       }
       renderTrackList();
     }
 
-    function updateSummaryAndButton() {
-      const count = state.tracks.length;
-      const gap = parseFloat(el.settingGap.value) || 0;
-      const knownTotal = state.tracks.reduce((acc, t) => acc + (t.duration || 0), 0);
-      const totalWithGaps = knownTotal + (count > 1 ? gap * (count - 1) : 0);
-      const hasUnknown = state.tracks.some(t => t.duration === null);
+    async function handleFiles(fileList) {
+      if (!fileList || fileList.length === 0) return;
+      let addedCount = 0;
+      let skippedCount = 0;
 
-      el.trackSummaryBadge.textContent = `${count} トラック • 合計 ${hasUnknown ? '約 ' : ''}${formatTime(totalWithGaps)}`;
+      for (const file of fileList) {
+        if (!isMediaFile(file)) {
+          skippedCount++;
+          continue;
+        }
+        const objectUrl = URL.createObjectURL(file);
+        const ext = getFileExtension(file.name);
+        const duration = await probeMediaDuration(objectUrl);
+        const track = {
+          id: `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
+          file,
+          name: file.name,
+          ext,
+          size: file.size,
+          duration,
+          objectUrl
+        };
+        state.tracks.push(track);
+        if (!state.selectedTrackId) {
+          state.selectedTrackId = track.id;
+        }
+        addedCount++;
+      }
 
-      if (state.isProcessing) {
-        el.btnMerge.disabled = true;
-        el.btnMergeLabel.textContent = '結合・エンコード処理中...';
-      } else if (count === 0) {
-        el.btnMerge.disabled = true;
-        el.btnMergeLabel.textContent = '音声ファイルを追加してください';
-      } else {
-        el.btnMerge.disabled = false;
-        const ext = CODEC_CONFIGS[el.settingCodec.value].ext.toUpperCase();
-        el.btnMergeLabel.textContent = count === 1
-          ? `1ファイルを ${ext} に変換して出力`
-          : `${count}個のファイルを1つの ${ext} に結合`;
+      if (addedCount > 0) {
+        renderTrackList();
+        showToast(`${addedCount} 件のファイルを追加しました`, 'success');
+      }
+      if (skippedCount > 0) {
+        showToast(`${skippedCount} 件は未対応形式のためスキップされました`, 'warning');
       }
     }
 
-    /**
-     * Web Audio API リアルタイム波形ビジュアライザー & プレビュープレイヤー
-     */
+    // オーディオ再生＆波形ビジュアライザー
     let audioCtx = null;
     let analyser = null;
-    let mediaSource = null;
+    let sourceNode = null;
+    let animFrameId = null;
 
-    function initAudioVisualizer() {
+    function setupVisualizer() {
       if (audioCtx) return;
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextClass) return;
       try {
-        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
         audioCtx = new AudioContextClass();
         analyser = audioCtx.createAnalyser();
-        analyser.fftSize = 256;
-        mediaSource = audioCtx.createMediaElementSource(el.audioPlayer);
-        mediaSource.connect(analyser);
+        analyser.fftSize = 128;
+        sourceNode = audioCtx.createMediaElementSource(el.audioPlayer);
+        sourceNode.connect(analyser);
         analyser.connect(audioCtx.destination);
-        drawVisualizerLoop();
       } catch (e) {
-        console.warn('Web Audio Visualizer 初期化スキップ:', e);
+        console.warn('Web Audio API ビジュアライザー初期化エラー:', e);
       }
     }
 
-    function drawVisualizerLoop() {
-      requestAnimationFrame(drawVisualizerLoop);
-      const canvas = el.canvas;
-      const rect = canvas.getBoundingClientRect();
-      if (canvas.width !== Math.floor(rect.width) || canvas.height !== Math.floor(rect.height)) {
-        canvas.width = Math.floor(rect.width);
-        canvas.height = Math.floor(rect.height);
+    function drawVisualizer() {
+      const ctx = el.canvas.getContext('2d');
+      const dpr = window.devicePixelRatio || 1;
+      const rect = el.canvas.getBoundingClientRect();
+      const width = Math.max(1, Math.floor(rect.width * dpr));
+      const height = Math.max(1, Math.floor(rect.height * dpr));
+      if (el.canvas.width !== width || el.canvas.height !== height) {
+        el.canvas.width = width;
+        el.canvas.height = height;
       }
-      const ctx = canvas.getContext('2d');
-      const w = canvas.width;
-      const h = canvas.height;
-      ctx.clearRect(0, 0, w, h);
 
-      // 中央基準線
-      ctx.strokeStyle = '#272730';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(0, h / 2);
-      ctx.lineTo(w, h / 2);
-      ctx.stroke();
+      ctx.clearRect(0, 0, width, height);
 
-      if (!analyser || el.audioPlayer.paused) return;
+      if (analyser && !el.audioPlayer.paused) {
+        const bufferLength = analyser.frequencyBinCount;
+        const dataArray = new Uint8Array(bufferLength);
+        analyser.getByteFrequencyData(dataArray);
 
-      const bufferLength = analyser.frequencyBinCount;
-      const dataArray = new Uint8Array(bufferLength);
-      analyser.getByteFrequencyData(dataArray);
+        const barWidth = width / bufferLength;
+        for (let i = 0; i < bufferLength; i++) {
+          const norm = dataArray[i] / 255;
+          const barHeight = Math.max(2 * dpr, norm * height * 0.85);
+          const x = i * barWidth;
+          const y = height - barHeight;
 
-      const barCount = Math.min(64, bufferLength);
-      const barWidth = (w / barCount) - 2;
-
-      for (let i = 0; i < barCount; i++) {
-        const val = dataArray[i] / 255;
-        const barHeight = Math.max(2, val * (h * 0.85));
-        const x = i * (barWidth + 2);
-        const y = (h - barHeight) / 2;
-
-        ctx.fillStyle = state.isPlayingResult ? '#10b981' : '#6366f1';
-        ctx.beginPath();
-        ctx.roundRect(x, y, barWidth, barHeight, 2);
-        ctx.fill();
-      }
-    }
-
-    function toggleTrackPreview(track) {
-      initAudioVisualizer();
-      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
-
-      if (state.playingTrackId === track.id && !state.isPlayingResult) {
-        if (el.audioPlayer.paused) {
-          el.audioPlayer.play().catch(() => showToast('この形式はブラウザ単体で再生できません（結合後の再生は可能です）', 'warning'));
-        } else {
-          el.audioPlayer.pause();
+          const grad = ctx.createLinearGradient(0, height, 0, 0);
+          grad.addColorStop(0, '#6366f1');
+          grad.addColorStop(1, '#10b981');
+          ctx.fillStyle = grad;
+          ctx.fillRect(x + dpr * 0.5, y, Math.max(1, barWidth - dpr * 1.5), barHeight);
         }
+      } else {
+        // 待機時のセンターライン
+        ctx.strokeStyle = '#272730';
+        ctx.lineWidth = dpr;
+        ctx.beginPath();
+        ctx.moveTo(0, height / 2);
+        ctx.lineTo(width, height / 2);
+        ctx.stroke();
+      }
+
+      animFrameId = requestAnimationFrame(drawVisualizer);
+    }
+
+    function stopPlayback() {
+      el.audioPlayer.pause();
+      el.audioPlayer.currentTime = 0;
+      state.playingTrackId = null;
+      state.isPlayingResult = false;
+      el.iconPlayerToggle.className = 'fa-solid fa-play text-xs ml-0.5';
+      el.playerSeek.value = 0;
+      el.playerCurrentTime.textContent = '00:00.0';
+      renderTrackList();
+    }
+
+    async function togglePlayTrack(trackId) {
+      const track = state.tracks.find(t => t.id === trackId);
+      if (!track) return;
+
+      setupVisualizer();
+      if (audioCtx && audioCtx.state === 'suspended') {
+        await audioCtx.resume().catch(() => {});
+      }
+
+      if (state.playingTrackId === trackId && !state.isPlayingResult && !el.audioPlayer.paused) {
+        el.audioPlayer.pause();
+        el.iconPlayerToggle.className = 'fa-solid fa-play text-xs ml-0.5';
         renderTrackList();
         return;
       }
 
       state.playingTrackId = track.id;
       state.isPlayingResult = false;
-      el.playerModeBadge.textContent = 'TRACK PREVIEW';
-      el.playerModeBadge.className = 'shrink-0 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-500/30';
+      el.playerModeBadge.textContent = 'TRACK';
+      el.playerModeBadge.className = 'shrink-0 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-500/40';
       el.playerTitle.textContent = track.name;
-      el.audioPlayer.src = track.objectUrl;
       el.btnPlayerToggle.disabled = false;
       el.btnPlayerStop.disabled = false;
       el.playerSeek.disabled = false;
 
-      el.audioPlayer.play().catch(() => {
-        showToast('この形式はブラウザ単体では再生非対応です。結合実行後に再生できます。', 'warning');
-      });
+      if (el.audioPlayer.src !== track.objectUrl) {
+        el.audioPlayer.src = track.objectUrl;
+      }
+
+      try {
+        await el.audioPlayer.play();
+        el.iconPlayerToggle.className = 'fa-solid fa-pause text-xs';
+      } catch (err) {
+        showToast('ブラウザの再生条件により試聴を開始できませんでした', 'warning');
+      }
       renderTrackList();
     }
 
-    function playResultAudio() {
+    async function togglePlayResult() {
       if (!state.resultUrl) return;
-      initAudioVisualizer();
-      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+      setupVisualizer();
+      if (audioCtx && audioCtx.state === 'suspended') {
+        await audioCtx.resume().catch(() => {});
+      }
 
-      state.playingTrackId = null;
+      if (state.isPlayingResult && !el.audioPlayer.paused) {
+        el.audioPlayer.pause();
+        el.iconPlayerToggle.className = 'fa-solid fa-play text-xs ml-0.5';
+        return;
+      }
+
       state.isPlayingResult = true;
-      el.playerModeBadge.textContent = 'MERGED OUTPUT';
-      el.playerModeBadge.className = 'shrink-0 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30';
-      el.playerTitle.textContent = state.resultFilename;
-      el.audioPlayer.src = state.resultUrl;
+      state.playingTrackId = null;
+      el.playerModeBadge.textContent = 'OUTPUT';
+      el.playerModeBadge.className = 'shrink-0 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+      el.playerTitle.textContent = state.resultFilename || 'combined_audio';
       el.btnPlayerToggle.disabled = false;
       el.btnPlayerStop.disabled = false;
       el.playerSeek.disabled = false;
-      el.audioPlayer.play();
+
+      if (el.audioPlayer.src !== state.resultUrl) {
+        el.audioPlayer.src = state.resultUrl;
+      }
+
+      try {
+        await el.audioPlayer.play();
+        el.iconPlayerToggle.className = 'fa-solid fa-pause text-xs';
+      } catch (err) {
+        showToast('完成音声の再生を開始できませんでした', 'warning');
+      }
       renderTrackList();
     }
 
-    function stopAudioPlayer() {
-      el.audioPlayer.pause();
-      el.audioPlayer.currentTime = 0;
-      el.iconPlayerToggle.className = 'fa-solid fa-play text-xs ml-0.5';
-      renderTrackList();
-    }
-
-    // Audio要素のイベント同期
-    el.audioPlayer.addEventListener('play', () => {
-      el.iconPlayerToggle.className = 'fa-solid fa-pause text-xs';
-      renderTrackList();
-    });
-    el.audioPlayer.addEventListener('pause', () => {
-      el.iconPlayerToggle.className = 'fa-solid fa-play text-xs ml-0.5';
-      renderTrackList();
-    });
-    el.audioPlayer.addEventListener('ended', () => {
-      el.iconPlayerToggle.className = 'fa-solid fa-play text-xs ml-0.5';
-      el.playerSeek.value = 0;
-      renderTrackList();
-    });
-    el.audioPlayer.addEventListener('timeupdate', () => {
-      const cur = el.audioPlayer.currentTime || 0;
-      const dur = el.audioPlayer.duration || 0;
-      el.playerCurrentTime.textContent = formatTime(cur);
-      el.playerDuration.textContent = formatTime(dur);
-      if (dur > 0) {
-        el.playerSeek.value = Math.floor((cur / dur) * 1000);
-      }
-    });
-    el.playerSeek.addEventListener('input', () => {
-      const dur = el.audioPlayer.duration || 0;
-      if (dur > 0) {
-        el.audioPlayer.currentTime = (el.playerSeek.value / 1000) * dur;
-      }
-    });
-    el.playerVolume.addEventListener('input', () => {
-      el.audioPlayer.volume = parseFloat(el.playerVolume.value);
-    });
-    el.btnPlayerToggle.addEventListener('click', () => {
-      if (el.audioPlayer.paused) el.audioPlayer.play();
-      else el.audioPlayer.pause();
-    });
-    el.btnPlayerStop.addEventListener('click', stopAudioPlayer);
-
-    /**
-     * FFmpeg.wasm エンジンのロード（ローカルオフライン優先 → CDNフォールバック）
-     */
-    function setEngineStatus(status, text) {
+    // FFmpeg.wasm 初期化（ローカル ./core/ 優先 → CDN フォールバック）
+    function setEngineBadge(status, text) {
       el.engineText.textContent = text;
-      const dotClasses = {
-        idle: 'w-2 h-2 rounded-full bg-amber-400',
-        loading: 'w-2 h-2 rounded-full bg-indigo-400 animate-ping',
-        ready: 'w-2 h-2 rounded-full bg-emerald-400',
-        error: 'w-2 h-2 rounded-full bg-rose-500'
-      };
-      el.engineDot.className = dotClasses[status] || dotClasses.idle;
+      el.engineDot.className = 'w-2 h-2 rounded-full ' + (
+        status === 'ready' ? 'bg-emerald-400' :
+        status === 'error' ? 'bg-rose-500' : 'bg-amber-400 animate-pulse'
+      );
     }
 
-    async function loadScriptTag(src) {
-      return new Promise((resolve, reject) => {
-        const s = document.createElement('script');
-        s.src = src;
-        s.onload = resolve;
-        s.onerror = reject;
-        document.head.appendChild(s);
-      });
+    function appendLog(msg) {
+      el.ffmpegLogBox.textContent += msg + '\n';
+      el.ffmpegLogBox.scrollTop = el.ffmpegLogBox.scrollHeight;
     }
 
-    async function toBlobURL(url, mimeType) {
-      const res = await fetch(url);
-      if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
-      const buf = await res.arrayBuffer();
-      const blob = new Blob([buf], { type: mimeType });
-      return URL.createObjectURL(blob);
+    async function loadAssetAsBlobUrl(localUrl, cdnUrl, mimeType) {
+      try {
+        const res = await fetch(localUrl);
+        if (res.ok) {
+          const buf = await res.arrayBuffer();
+          return URL.createObjectURL(new Blob([buf], { type: mimeType }));
+        }
+      } catch (_) {
+        // ローカルファイルなし → CDNへフォールバック
+      }
+      const cdnRes = await fetch(cdnUrl);
+      if (!cdnRes.ok) {
+        throw new Error(`アセット取得失敗: ${cdnUrl}`);
+      }
+      const cdnBuf = await cdnRes.arrayBuffer();
+      return URL.createObjectURL(new Blob([cdnBuf], { type: mimeType }));
     }
 
     async function ensureFFmpegLoaded() {
       if (state.ffmpegLoaded && state.ffmpeg) return state.ffmpeg;
 
-      setEngineStatus('loading', 'FFmpeg 読み込み中...');
-      el.progressStatusText.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> FFmpeg.wasm エンジンを読み込み中（初回のみ数秒かかります）...';
+      setEngineBadge('loading', 'FFmpeg 読み込み中...');
+      el.progressPanel.classList.remove('hidden');
+      el.progressStatusText.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> FFmpeg WebAssembly エンジンを初期化中...';
 
-      // 1. @ffmpeg/ffmpeg UMD ラッパーのロード
-      if (!window.FFmpegWASM) {
-        try {
-          await loadScriptTag('./core/ffmpeg.js');
-        } catch {
-          await loadScriptTag('https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/umd/ffmpeg.js');
-        }
-      }
-
-      const { FFmpeg } = window.FFmpegWASM;
+      const { FFmpeg } = await import('https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/esm/index.js');
       const ffmpeg = new FFmpeg();
 
       ffmpeg.on('log', ({ message }) => {
-        el.ffmpegLogBox.textContent += message + '\n';
-        el.ffmpegLogBox.scrollTop = el.ffmpegLogBox.scrollHeight;
+        appendLog(message);
       });
 
       ffmpeg.on('progress', ({ progress }) => {
-        const pct = Math.min(100, Math.max(0, Math.round(progress * 100)));
-        el.progressBar.style.width = `${pct}%`;
+        const pct = Math.max(0, Math.min(100, Math.round((progress || 0) * 100)));
         el.progressPercent.textContent = `${pct}%`;
+        el.progressBar.style.width = `${pct}%`;
       });
 
-      // 2. コアWasmのロード（ローカル ./core/ を優先チェックし、無ければCDNへフォールバック）
-      let coreURL, wasmURL, modeLabel;
-      try {
-        const localCheck = await fetch('./core/ffmpeg-core.js', { method: 'HEAD' });
-        if (!localCheck.ok) throw new Error('Local core not found');
-        coreURL = await toBlobURL('./core/ffmpeg-core.js', 'text/javascript');
-        wasmURL = await toBlobURL('./core/ffmpeg-core.wasm', 'application/wasm');
-        modeLabel = 'ローカルエンジン稼働中';
-      } catch {
-        const baseCDN = 'https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.6/dist/umd';
-        coreURL = await toBlobURL(`${baseCDN}/ffmpeg-core.js`, 'text/javascript');
-        wasmURL = await toBlobURL(`${baseCDN}/ffmpeg-core.wasm`, 'application/wasm');
-        modeLabel = 'エンジン準備完了 (CDN)';
-      }
+      const coreURL = await loadAssetAsBlobUrl(
+        './core/ffmpeg-core.js',
+        'https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.6/dist/umd/ffmpeg-core.js',
+        'text/javascript'
+      );
+      const wasmURL = await loadAssetAsBlobUrl(
+        './core/ffmpeg-core.wasm',
+        'https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.6/dist/umd/ffmpeg-core.wasm',
+        'application/wasm'
+      );
 
       await ffmpeg.load({ coreURL, wasmURL });
 
       state.ffmpeg = ffmpeg;
       state.ffmpegLoaded = true;
-      setEngineStatus('ready', modeLabel);
+      setEngineBadge('ready', 'FFmpeg Ready');
       return ffmpeg;
     }
 
-    /**
-     * 音声結合＆エンコードメイン処理
-     */
-    async function executeAudioMerge() {
-      if (state.isProcessing || state.tracks.length === 0) return;
+    async function fetchFileBytes(file) {
+      const ab = await file.arrayBuffer();
+      return new Uint8Array(ab);
+    }
+
+    async function mergeTracks() {
+      if (state.isProcessing || state.tracks.length < 2) return;
 
       state.isProcessing = true;
-      updateSummaryAndButton();
-      el.resultPanel.classList.add('hidden');
+      updateSummaryAndMergeButton();
       el.progressPanel.classList.remove('hidden');
-      el.progressBar.style.width = '0%';
-      el.progressPercent.textContent = '0%';
+      el.resultPanel.classList.add('hidden');
       el.ffmpegLogBox.textContent = '';
+      el.progressPercent.textContent = '0%';
+      el.progressBar.style.width = '5%';
 
-      const createdVirtualFiles = [];
+      const writtenFiles = [];
+      let outputName = '';
 
       try {
         const ffmpeg = await ensureFFmpegLoaded();
 
-        el.progressStatusText.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> 音声ファイルを仮想メモリへ展開中...';
+        const codecKey = el.settingCodec.value;
+        const cfg = CODEC_CONFIGS[codecKey] || CODEC_CONFIGS.mp3;
+        const sampleRate = parseInt(el.settingSamplerate.value, 10) || 44100;
+        const channels = parseInt(el.settingChannels.value, 10) || 2;
+        const bitrate = el.settingBitrate.value || '192k';
+        const gapSec = Math.max(0, Math.min(30, parseFloat(el.settingGap.value) || 0));
+        const rawBaseName = (el.settingFilename.value || 'combined_audio').trim().replace(/[\\/:*?"<>|]/g, '_') || 'combined_audio';
+        outputName = `${rawBaseName}.${cfg.ext}`;
 
-        // 1. 全入力ファイルをMEMFSに書き込み
+        el.progressStatusText.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> 入力ファイルを仮想メモリへ書き込み中...';
+
         const inputArgs = [];
+        const filterParts = [];
+        const streamLabels = [];
+
         for (let i = 0; i < state.tracks.length; i++) {
           const track = state.tracks[i];
-          const safeExt = track.ext.toLowerCase().replace(/[^a-z0-9]/g, '') || 'dat';
-          const vName = `in_${i}.${safeExt}`;
-          const arrayBuf = await track.file.arrayBuffer();
-          await ffmpeg.writeFile(vName, new Uint8Array(arrayBuf));
-          createdVirtualFiles.push(vName);
-          inputArgs.push('-i', vName);
-        }
+          const safeExt = (track.ext || 'bin').replace(/[^a-z0-9]/gi, '');
+          const inName = `input_${i}.${safeExt || 'bin'}`;
+          const bytes = await fetchFileBytes(track.file);
+          await ffmpeg.writeFile(inName, bytes);
+          writtenFiles.push(inName);
 
-        // 2. パラメータ取得
-        const codecKey = el.settingCodec.value;
-        const cfg = CODEC_CONFIGS[codecKey];
-        const bitrate = el.settingBitrate.value;
-        const sampleRate = parseInt(el.settingSamplerate.value, 10);
-        const channels = parseInt(el.settingChannels.value, 10);
-        const gapSec = Math.max(0, parseFloat(el.settingGap.value) || 0);
-        const rawBaseName = (el.settingFilename.value || 'combined_audio').trim().replace(/[\\/:*?"<>|]/g, '_');
-        const outVirtualName = `output.${cfg.ext}`;
-        const finalDownloadName = `${rawBaseName}.${cfg.ext}`;
-        createdVirtualFiles.push(outVirtualName);
+          inputArgs.push('-i', inName);
 
-        // 3. Filter Complex の構築（異種フォーマット・異サンプルレート統一＆無音挿入対応）
-        const n = state.tracks.length;
-        const channelLayout = channels === 1 ? 'mono' : 'stereo';
-        const filterParts = [];
-        const concatInputs = [];
+          // 各トラックを統一フォーマットへ正規化（存在しない音声ストリームや形式差を吸収）
+          const normLabel = `a${i}`;
+          filterParts.push(`[${i}:a]aformat=sample_rates=${sampleRate}:channel_layouts=${channels === 1 ? 'mono' : 'stereo'},aresample=${sampleRate}[${normLabel}]`);
+          streamLabels.push(`[${normLabel}]`);
 
-        for (let i = 0; i < n; i++) {
-          // 各入力ストリームを指定サンプルレート・チャンネルへ正規化
-          filterParts.push(`[${i}:a]aresample=${sampleRate},aformat=sample_rates=${sampleRate}:channel_layouts=${channelLayout}[a${i}]`);
-          concatInputs.push(`[a${i}]`);
-
-          // トラック間に無音挿入が設定されている場合
-          if (gapSec > 0 && i < n - 1) {
-            filterParts.push(`anullsrc=r=${sampleRate}:cl=${channelLayout}:d=${gapSec}[sil${i}]`);
-            concatInputs.push(`[sil${i}]`);
+          // 最後のトラック以外に無音を挿入
+          if (gapSec > 0 && i < state.tracks.length - 1) {
+            const silLabel = `s${i}`;
+            filterParts.push(`anullsrc=r=${sampleRate}:cl=${channels === 1 ? 'mono' : 'stereo'},atrim=duration=${gapSec},asetpts=PTS-STARTPTS[${silLabel}]`);
+            streamLabels.push(`[${silLabel}]`);
           }
         }
 
-        const totalSegments = concatInputs.length;
-        filterParts.push(`${concatInputs.join('')}concat=n=${totalSegments}:v=0:a=1[outa]`);
-        const filterComplex = filterParts.join(';');
+        const totalSegments = streamLabels.length;
+        filterParts.push(`${streamLabels.join('')}concat=n=${totalSegments}:v=0:a=1[outa]`);
 
-        // 4. FFmpeg コマンド組み立て
-        const cmd = [
+        const args = [
           ...inputArgs,
-          '-filter_complex', filterComplex,
+          '-filter_complex', filterParts.join(';'),
           '-map', '[outa]',
-          '-c:a', cfg.ffmpegCodec,
           '-ar', String(sampleRate),
-          '-ac', String(channels)
+          '-ac', String(channels),
+          '-c:a', cfg.ffmpegCodec
         ];
 
         if (!cfg.lossless) {
-          cmd.push('-b:a', bitrate);
+          args.push('-b:a', bitrate);
         }
         if (cfg.extraArgs.length > 0) {
-          cmd.push(...cfg.extraArgs);
+          args.push(...cfg.extraArgs);
         }
-        cmd.push('-y', outVirtualName);
+        args.push('-y', outputName);
 
-        el.progressStatusText.innerHTML = `<i class="fa-solid fa-circle-notch fa-spin"></i> ${cfg.ext.toUpperCase()} 形式で結合・エンコード中...`;
-        el.ffmpegLogBox.textContent += `> ffmpeg ${cmd.join(' ')}\n\n`;
+        el.progressStatusText.innerHTML = '<i class="fa-solid fa-gear fa-spin"></i> 音声を結合・エンコード中...';
+        appendLog('$ ffmpeg ' + args.join(' '));
 
-        // 5. 実行
-        const exitCode = await ffmpeg.exec(cmd);
-        if (exitCode !== 0) {
-          throw new Error(`FFmpeg がエラーコード ${exitCode} で終了しました。ログを確認してください。`);
+        await ffmpeg.exec(args);
+
+        el.progressStatusText.innerHTML = '<i class="fa-solid fa-file-export"></i> 出力ファイルを生成中...';
+        const outData = await ffmpeg.readFile(outputName);
+        const outBlob = new Blob([outData.buffer], { type: cfg.mime });
+
+        if (state.resultUrl) {
+          URL.revokeObjectURL(state.resultUrl);
         }
+        state.resultUrl = URL.createObjectURL(outBlob);
+        state.resultFilename = outputName;
 
-        // 6. 出力ファイル読み出し＆Blob生成
-        const outputData = await ffmpeg.readFile(outVirtualName);
-        const outputBlob = new Blob([outputData.buffer], { type: cfg.mime });
-
-        if (state.resultUrl) URL.revokeObjectURL(state.resultUrl);
-        state.resultUrl = URL.createObjectURL(outputBlob);
-        state.resultFilename = finalDownloadName;
-
-        // UI反映
-        el.progressBar.style.width = '100%';
         el.progressPercent.textContent = '100%';
-        el.progressStatusText.innerHTML = '<i class="fa-solid fa-check text-emerald-400"></i> 処理完了';
+        el.progressBar.style.width = '100%';
+        el.progressStatusText.innerHTML = '<i class="fa-solid fa-check text-emerald-400"></i> 完了';
 
-        el.resultMeta.textContent = `${finalDownloadName} • ${formatBytes(outputBlob.size)} (${sampleRate / 1000}kHz / ${channels === 2 ? 'Stereo' : 'Mono'})`;
+        el.resultMeta.textContent = `${outputName} • ${formatBytes(outBlob.size)} • ${sampleRate}Hz / ${channels === 1 ? 'Mono' : 'Stereo'}`;
         el.btnDownloadResult.href = state.resultUrl;
-        el.btnDownloadResult.download = finalDownloadName;
+        el.btnDownloadResult.download = outputName;
         el.resultPanel.classList.remove('hidden');
 
-        showToast(`「${finalDownloadName}」の結合が完了しました！`, 'success');
+        showToast('音声の結合が完了しました！', 'success');
       } catch (err) {
-        console.error(err);
-        setEngineStatus('error', '処理エラー');
-        el.progressStatusText.innerHTML = `<i class="fa-solid fa-triangle-exclamation text-rose-400"></i> エラーが発生しました`;
-        showToast(err.message || '音声の結合処理中にエラーが発生しました', 'error');
+        console.error('結合処理エラー:', err);
+        appendLog(`[ERROR] ${err?.message || String(err)}`);
+        el.progressStatusText.innerHTML = '<i class="fa-solid fa-circle-exclamation text-rose-400"></i> エラーが発生しました';
+        showToast(`結合に失敗しました: ${err?.message || '不明なエラー'}`, 'error');
       } finally {
-        // 7. 仮想メモリ（MEMFS）クリーンアップ
+        // 仮想メモリ(MEMFS)のクリーンアップ
         if (state.ffmpeg) {
-          for (const f of createdVirtualFiles) {
-            try {
-              await state.ffmpeg.deleteFile(f);
-            } catch {
-              // 既に削除済み等は無視
-            }
+          for (const fname of writtenFiles) {
+            try { await state.ffmpeg.deleteFile(fname); } catch (_) {}
+          }
+          if (outputName) {
+            try { await state.ffmpeg.deleteFile(outputName); } catch (_) {}
           }
         }
         state.isProcessing = false;
-        updateSummaryAndButton();
+        updateSummaryAndMergeButton();
       }
     }
 
-    /**
-     * イベントリスナー登録
-     */
-    // ドロップゾーン & ファイル選択
-    el.dropZone.addEventListener('click', () => el.fileInput.click());
-    el.btnAddMore.addEventListener('click', () => el.fileInput.click());
-    el.fileInput.addEventListener('change', (e) => {
-      addFiles(e.target.files);
-      el.fileInput.value = '';
+    // ドラッグ＆ドロップイベント登録（ページ全体＋ドロップゾーン）
+    ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+      window.addEventListener(eventName, (e) => {
+        e.preventDefault();
+      }, false);
     });
 
-    ['dragenter', 'dragover'].forEach(evtName => {
-      el.dropZone.addEventListener(evtName, (e) => {
-        e.preventDefault();
-        el.dropZone.classList.add('border-indigo-500', 'bg-indigo-950/20');
-      });
+    let dragCounter = 0;
+
+    function setDropZoneActive(active) {
+      el.dropZone.classList.toggle('border-indigo-500', active);
+      el.dropZone.classList.toggle('bg-indigo-950/25', active);
+    }
+
+    el.dropZone.addEventListener('dragenter', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      dragCounter++;
+      setDropZoneActive(true);
     });
-    ['dragleave', 'drop'].forEach(evtName => {
-      el.dropZone.addEventListener(evtName, (e) => {
-        e.preventDefault();
-        el.dropZone.classList.remove('border-indigo-500', 'bg-indigo-950/20');
-      });
+
+    el.dropZone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.dataTransfer) {
+        e.dataTransfer.dropEffect = 'copy';
+      }
+      setDropZoneActive(true);
     });
-    el.dropZone.addEventListener('drop', (e) => {
-      if (e.dataTransfer?.files?.length) {
-        addFiles(e.dataTransfer.files);
+
+    el.dropZone.addEventListener('dragleave', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      dragCounter = Math.max(0, dragCounter - 1);
+      if (dragCounter === 0) {
+        setDropZoneActive(false);
       }
     });
 
-    // トラック一括操作
+    el.dropZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      dragCounter = 0;
+      setDropZoneActive(false);
+
+      const files = e.dataTransfer?.files;
+      if (files && files.length > 0) {
+        handleFiles(Array.from(files));
+      }
+    });
+
+    el.dropZone.addEventListener('click', () => {
+      el.fileInput.click();
+    });
+
+    el.btnAddMore.addEventListener('click', () => {
+      el.fileInput.click();
+    });
+
+    el.fileInput.addEventListener('change', (e) => {
+      if (e.target.files && e.target.files.length > 0) {
+        handleFiles(Array.from(e.target.files));
+        e.target.value = '';
+      }
+    });
+
     el.btnReverseOrder.addEventListener('click', () => {
       if (state.tracks.length < 2) return;
       state.tracks.reverse();
       renderTrackList();
-      showToast('トラックの並び順を反転しました', 'info');
+      showToast('トラックの順序を反転しました', 'info');
     });
 
     el.btnClearAll.addEventListener('click', () => {
       if (state.tracks.length === 0) return;
-      stopAudioPlayer();
-      state.tracks.forEach(t => URL.revokeObjectURL(t.objectUrl));
+      stopPlayback();
+      state.tracks.forEach(t => {
+        if (t.objectUrl) URL.revokeObjectURL(t.objectUrl);
+      });
       state.tracks = [];
       state.selectedTrackId = null;
-      state.playingTrackId = null;
       renderTrackList();
-      showToast('すべてのトラックをクリアしました', 'info');
+      showToast('キューをすべてクリアしました', 'info');
     });
 
-    // 設定変更の監視
-    [el.settingCodec, el.settingBitrate, el.settingSamplerate, el.settingChannels, el.settingGap, el.settingFilename].forEach(input => {
-      input.addEventListener('change', syncCodecUI);
-      input.addEventListener('input', syncCodecUI);
+    // 設定変更イベント
+    [el.settingCodec, el.settingBitrate, el.settingSamplerate, el.settingChannels, el.settingFilename].forEach(ctrl => {
+      ctrl.addEventListener('change', () => {
+        syncCodecUI();
+        saveSettings();
+      });
+      ctrl.addEventListener('input', () => {
+        syncCodecUI();
+        saveSettings();
+      });
+    });
+
+    el.settingGap.addEventListener('input', () => {
+      const val = Math.max(0, Math.min(30, parseFloat(el.settingGap.value) || 0));
+      el.gapDisplay.textContent = `${val.toFixed(1)} 秒`;
+      updateSummaryAndMergeButton();
+      saveSettings();
     });
 
     el.btnResetSettings.addEventListener('click', () => {
@@ -1346,67 +1350,111 @@
       el.settingChannels.value = '2';
       el.settingGap.value = '0.0';
       el.settingFilename.value = 'combined_audio';
+      el.gapDisplay.textContent = '0.0 秒';
       syncCodecUI();
-      showToast('エンコード設定を初期値に戻しました', 'info');
+      updateSummaryAndMergeButton();
+      showToast('設定を初期値に戻しました', 'info');
     });
 
-    // 結合・試聴ボタン
-    el.btnMerge.addEventListener('click', executeAudioMerge);
-    el.btnPlayResult.addEventListener('click', playResultAudio);
+    el.btnMerge.addEventListener('click', mergeTracks);
+    el.btnPlayResult.addEventListener('click', togglePlayResult);
 
-    // モーダル制御
-    document.getElementById('btn-open-guide').addEventListener('click', () => {
-      el.guideModal.classList.remove('hidden');
-    });
-    ['btn-close-guide', 'btn-close-guide-footer'].forEach(id => {
-      document.getElementById(id).addEventListener('click', () => {
-        el.guideModal.classList.add('hidden');
-      });
-    });
-    el.guideModal.addEventListener('click', (e) => {
-      if (e.target === el.guideModal) el.guideModal.classList.add('hidden');
-    });
-
-    // キーボードショートカット（テキスト入力中は無効化）
-    window.addEventListener('keydown', (e) => {
-      const tag = document.activeElement?.tagName;
-      if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
-      if (state.tracks.length === 0) return;
-
-      const curIdx = state.tracks.findIndex(t => t.id === state.selectedTrackId);
-
-      if (e.key === 'ArrowUp') {
-        e.preventDefault();
-        if (e.altKey && curIdx > 0) {
-          moveTrack(curIdx, curIdx - 1);
-        } else if (curIdx > 0) {
-          state.selectedTrackId = state.tracks[curIdx - 1].id;
-          renderTrackList();
-        }
-      } else if (e.key === 'ArrowDown') {
-        e.preventDefault();
-        if (e.altKey && curIdx >= 0 && curIdx < state.tracks.length - 1) {
-          moveTrack(curIdx, curIdx + 1);
-        } else if (curIdx < state.tracks.length - 1) {
-          state.selectedTrackId = state.tracks[curIdx + 1].id;
-          renderTrackList();
-        }
-      } else if (e.key === 'Delete' && curIdx >= 0) {
-        e.preventDefault();
-        removeTrack(curIdx);
-      } else if (e.code === 'Space' && curIdx >= 0) {
-        e.preventDefault();
-        toggleTrackPreview(state.tracks[curIdx]);
+    // プレイヤーコントロール
+    el.btnPlayerToggle.addEventListener('click', () => {
+      if (state.isPlayingResult) {
+        togglePlayResult();
+      } else if (state.playingTrackId) {
+        togglePlayTrack(state.playingTrackId);
+      } else if (state.selectedTrackId) {
+        togglePlayTrack(state.selectedTrackId);
+      } else if (state.tracks[0]) {
+        togglePlayTrack(state.tracks[0].id);
       }
     });
 
-    // 初期化実行
+    el.btnPlayerStop.addEventListener('click', stopPlayback);
+
+    el.playerSeek.addEventListener('input', () => {
+      if (!Number.isFinite(el.audioPlayer.duration) || el.audioPlayer.duration <= 0) return;
+      const ratio = parseInt(el.playerSeek.value, 10) / 1000;
+      el.audioPlayer.currentTime = ratio * el.audioPlayer.duration;
+    });
+
+    el.playerVolume.addEventListener('input', () => {
+      el.audioPlayer.volume = parseFloat(el.playerVolume.value);
+    });
+    el.audioPlayer.volume = parseFloat(el.playerVolume.value);
+
+    el.audioPlayer.addEventListener('timeupdate', () => {
+      const cur = el.audioPlayer.currentTime || 0;
+      const dur = el.audioPlayer.duration || 0;
+      el.playerCurrentTime.textContent = formatTime(cur);
+      el.playerDuration.textContent = formatTime(dur);
+      if (dur > 0) {
+        el.playerSeek.value = String(Math.round((cur / dur) * 1000));
+      }
+    });
+
+    el.audioPlayer.addEventListener('ended', () => {
+      stopPlayback();
+    });
+
+    // キーボードショートカット
+    window.addEventListener('keydown', (e) => {
+      const tag = document.activeElement?.tagName;
+      if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+
+      const curIdx = state.tracks.findIndex(t => t.id === state.selectedTrackId);
+
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        if (e.altKey && curIdx >= 0 && curIdx < state.tracks.length - 1) {
+          moveTrack(curIdx, curIdx + 1);
+        } else if (state.tracks.length > 0) {
+          const nextIdx = curIdx < 0 ? 0 : Math.min(state.tracks.length - 1, curIdx + 1);
+          state.selectedTrackId = state.tracks[nextIdx].id;
+          renderTrackList();
+        }
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (e.altKey && curIdx > 0) {
+          moveTrack(curIdx, curIdx - 1);
+        } else if (state.tracks.length > 0) {
+          const prevIdx = curIdx < 0 ? 0 : Math.max(0, curIdx - 1);
+          state.selectedTrackId = state.tracks[prevIdx].id;
+          renderTrackList();
+        }
+      } else if (e.code === 'Space') {
+        if (state.tracks.length > 0 || state.resultUrl) {
+          e.preventDefault();
+          el.btnPlayerToggle.click();
+        }
+      } else if (e.key === 'Delete' || e.key === 'Backspace') {
+        if (curIdx >= 0) {
+          e.preventDefault();
+          removeTrack(curIdx);
+        }
+      }
+    });
+
+    // ローカル実行ガイドモーダル
+    const openGuide = () => el.guideModal.classList.remove('hidden');
+    const closeGuide = () => el.guideModal.classList.add('hidden');
+    document.getElementById('btn-open-guide').addEventListener('click', openGuide);
+    document.getElementById('btn-close-guide').addEventListener('click', closeGuide);
+    document.getElementById('btn-close-guide-footer').addEventListener('click', closeGuide);
+    el.guideModal.addEventListener('click', (e) => {
+      if (e.target === el.guideModal) closeGuide();
+    });
+
+    // 初期起動処理
     if (window.location.protocol === 'file:') {
       document.getElementById('file-protocol-warning').classList.remove('hidden');
-      setEngineStatus('error', 'file:// 制限検知');
     }
+
     loadSettings();
     renderTrackList();
+    drawVisualizer();
   </script>
 </body>
 </html>
