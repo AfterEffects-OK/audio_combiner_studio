@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Audio Combiner Studio — ブラウザ＆ローカル完結型 音声結合ツール</title>
+  <link rel="icon" type="image/png" href="https://raw.githubusercontent.com/AfterEffects-OK/audio_combiner_studio/main/icon.png" />
 
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -76,9 +77,11 @@
   <header class="border-b border-studio-border bg-studio-panel/90 backdrop-blur sticky top-0 z-30">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
       <div class="flex items-center gap-3 min-w-0">
-        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 via-purple-500 to-cyan-400 flex items-center justify-center shadow-lg shadow-indigo-500/20 shrink-0">
-          <i class="fa-solid fa-wave-square text-white text-lg"></i>
-        </div>
+        <img
+          src="https://raw.githubusercontent.com/AfterEffects-OK/audio_combiner_studio/main/icon.png"
+          alt="Audio Combiner Studio アイコン"
+          class="w-10 h-10 rounded-xl object-cover shadow-lg shadow-indigo-500/20 border border-white/10 shrink-0"
+        />
         <div class="min-w-0">
           <div class="flex items-center gap-2">
             <h1 class="text-base sm:text-lg font-bold tracking-tight text-white truncate">Audio Combiner Studio</h1>
@@ -1228,7 +1231,6 @@
           el.progressBarFill.style.width = `${pct}%`;
         });
 
-        // ESM 版の @ffmpeg/core を読み込む（UMD ではなく dist/esm/ を使用）
         const coreURL = await loadAssetAsBlobUrl(
           './core/ffmpeg-core.js',
           `${FFMPEG_CORE_ESM_BASE}ffmpeg-core.js`,
@@ -1380,7 +1382,6 @@
         el.resultPanel.classList.remove('hidden');
         el.logPanel.classList.remove('hidden');
 
-        // 仮想ファイルシステムの一時ファイル掃除
         for (const name of writtenInputNames) {
           try { await ffmpeg.deleteFile(name); } catch (_) {}
         }
