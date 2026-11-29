@@ -167,10 +167,11 @@
             </span>
           </div>
 
-          <div class="flex items-center gap-1.5">
-            <span class="hidden xl:inline text-[11px] text-zinc-500 mr-2">
-              操作: ドラッグ並替 / <kbd class="px-1 py-0.5 bg-zinc-800 rounded text-zinc-400">Alt+↑↓</kbd> 移動 / <kbd class="px-1 py-0.5 bg-zinc-800 rounded text-zinc-400">Space</kbd> 試聴
-            </span>
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <button id="btn-preview-queue" type="button" disabled title="現在の並び順・無音設定で連続試聴" class="px-2.5 py-1 rounded bg-indigo-950/70 hover:bg-indigo-900/80 disabled:bg-zinc-800/60 disabled:text-zinc-600 text-xs text-indigo-200 border border-indigo-700/60 disabled:border-zinc-800 transition flex items-center gap-1.5 cursor-pointer disabled:cursor-not-allowed">
+              <i id="icon-preview-queue" class="fa-solid fa-play text-[10px]"></i>
+              <span id="label-preview-queue">結合前プレビュー</span>
+            </button>
             <button id="btn-add-more" type="button" class="px-2.5 py-1 rounded bg-zinc-800 hover:bg-zinc-700 text-xs text-zinc-200 border border-zinc-700 transition flex items-center gap-1">
               <i class="fa-solid fa-plus text-[10px]"></i> 追加
             </button>
@@ -200,7 +201,7 @@
               PREVIEW
             </span>
             <p id="player-title" class="text-xs font-medium text-zinc-300 truncate">
-              再生するトラックを選択するか、結合を実行してください
+              トラックを選択するか、「結合前プレビュー」でつながりを確認できます
             </p>
           </div>
           <div class="text-xs font-mono text-zinc-400 shrink-0">
@@ -493,6 +494,12 @@
       selectedTrackId: null,
       playingTrackId: null,
       isPlayingResult: false,
+      isPreviewQueue: false,
+      previewQueueIndex: 0,
+      isInGapPause: false,
+      gapRemainingSec: 0,
+      gapTimerId: null,
+      gapIntervalId: null,
       resultUrl: null,
       resultFilename: null,
       ffmpeg: null,
@@ -507,6 +514,9 @@
       trackList: document.getElementById('track-list-container'),
       emptyState: document.getElementById('empty-state'),
       trackSummaryBadge: document.getElementById('track-summary-badge'),
+      btnPreviewQueue: document.getElementById('btn-preview-queue'),
+      iconPreviewQueue: document.getElementById('icon-preview-queue'),
+      labelPreviewQueue: document.getElementById('label-preview-queue'),
       btnAddMore: document.getElementById('btn-add-more'),
       btnReverseOrder: document.getElementById('btn-reverse-order'),
       btnClearAll: document.getElementById('btn-clear-all'),
@@ -683,11 +693,50 @@
       syncCodecUI();
     }
 
-    function updateSummaryAndMergeButton() {
-      const totalDuration = state.tracks.reduce((sum, t) => sum + (t.duration || 0), 0);
-      const gapSec = Math.max(0, parseFloat(el.settingGap.value) || 0);
+    function getGapSeconds() {
+      return Math.max(0, Math.min(30, parseFloat(el.settingGap.value) || 0));
+    }
+
+    function getTotalPreviewDuration() {
+      const tracksDur = state.tracks.reduce((sum, t) => sum + (t.duration || 0), 0);
+      const gapSec = getGapSeconds();
       const totalGap = state.tracks.length > 1 ? gapSec * (state.tracks.length - 1) : 0;
-      el.trackSummaryBadge.textContent = `${state.tracks.length} トラック • 合計 ${formatTime(totalDuration + totalGap)}`;
+      return tracksDur + totalGap;
+    }
+
+    function getCumulativeOffsetBefore(index, inGapAfterCurrent = false) {
+      const gapSec = getGapSeconds();
+      let offset = 0;
+      for (let i = 0; i < index; i++) {
+        offset += (state.tracks[i]?.duration || 0);
+        if (i < state.tracks.length - 1) {
+          offset += gapSec;
+        }
+      }
+      if (inGapAfterCurrent) {
+        offset += (state.tracks[index]?.duration || 0);
+        offset += Math.max(0, gapSec - state.gapRemainingSec);
+      } else {
+        offset += (el.audioPlayer.currentTime || 0);
+      }
+      return offset;
+    }
+
+    function syncPreviewQueueButtonUI() {
+      const canPreview = state.tracks.length >= 2 && !state.isProcessing;
+      el.btnPreviewQueue.disabled = !canPreview;
+      if (state.isPreviewQueue) {
+        el.iconPreviewQueue.className = 'fa-solid fa-stop text-[10px]';
+        el.labelPreviewQueue.textContent = 'プレビュー停止';
+      } else {
+        el.iconPreviewQueue.className = 'fa-solid fa-play text-[10px]';
+        el.labelPreviewQueue.textContent = '結合前プレビュー';
+      }
+    }
+
+    function updateSummaryAndMergeButton() {
+      const total = getTotalPreviewDuration();
+      el.trackSummaryBadge.textContent = `${state.tracks.length} トラック • 合計 ${formatTime(total)}`;
 
       if (state.isProcessing) {
         el.btnMerge.disabled = true;
@@ -699,6 +748,8 @@
         el.btnMerge.disabled = false;
         el.btnMergeLabel.textContent = `${state.tracks.length} ファイルを1つに結合する`;
       }
+
+      syncPreviewQueueButtonUI();
     }
 
     function renderTrackList() {
@@ -715,7 +766,8 @@
 
       state.tracks.forEach((track, idx) => {
         const isSelected = track.id === state.selectedTrackId;
-        const isPlaying = track.id === state.playingTrackId && !el.audioPlayer.paused;
+        const isPlayingSingle = track.id === state.playingTrackId && !state.isPreviewQueue && !el.audioPlayer.paused;
+        const isPlayingInQueue = state.isPreviewQueue && state.previewQueueIndex === idx;
         const isVideoExt = ['mp4', 'm4v', 'mov', 'webm', 'mkv', 'avi', 'flv', '3gp'].includes(track.ext);
 
         const row = document.createElement('div');
@@ -723,19 +775,26 @@
         row.dataset.id = track.id;
         row.dataset.index = idx;
         row.className = `track-item group px-3 py-2 flex items-center gap-2.5 text-xs transition cursor-pointer select-none ${
-          isSelected ? 'bg-indigo-950/35 border-l-2 border-l-indigo-500' : 'hover:bg-studio-hover'
+          isPlayingInQueue
+            ? 'bg-emerald-950/35 border-l-2 border-l-emerald-400'
+            : isSelected
+              ? 'bg-indigo-950/35 border-l-2 border-l-indigo-500'
+              : 'hover:bg-studio-hover'
         }`;
 
         row.innerHTML = `
           <span class="text-zinc-600 group-hover:text-zinc-400 cursor-grab active:cursor-grabbing px-1" title="ドラッグして並び替え">
             <i class="fa-solid fa-grip-vertical"></i>
           </span>
-          <span class="w-5 text-center font-mono text-[11px] text-zinc-500 shrink-0">${idx + 1}</span>
+          <span class="w-5 text-center font-mono text-[11px] ${isPlayingInQueue ? 'text-emerald-400 font-bold' : 'text-zinc-500'} shrink-0">${idx + 1}</span>
           <div class="w-7 h-7 rounded-md ${isVideoExt ? 'bg-purple-500/15 text-purple-300 border-purple-500/30' : 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30'} border flex items-center justify-center shrink-0">
             <i class="fa-solid ${isVideoExt ? 'fa-film' : 'fa-music'} text-[11px]"></i>
           </div>
           <div class="min-w-0 flex-1">
-            <div class="font-medium text-zinc-100 truncate">${escapeHtml(track.name)}</div>
+            <div class="font-medium text-zinc-100 truncate flex items-center gap-1.5">
+              <span class="truncate">${escapeHtml(track.name)}</span>
+              ${isPlayingInQueue ? `<span class="shrink-0 text-[10px] font-mono px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">${state.isInGapPause ? '無音待機中' : 'プレビュー再生中'}</span>` : ''}
+            </div>
             <div class="text-[10px] font-mono text-zinc-500 flex items-center gap-2 mt-0.5">
               <span class="uppercase">${escapeHtml(track.ext || 'file')}</span>
               <span>•</span>
@@ -745,8 +804,8 @@
             </div>
           </div>
           <div class="flex items-center gap-1 shrink-0">
-            <button type="button" data-action="play" title="試聴" class="w-7 h-7 rounded-md ${isPlaying ? 'bg-indigo-600 text-white' : 'bg-zinc-800 hover:bg-zinc-700 text-zinc-300'} flex items-center justify-center transition">
-              <i class="fa-solid ${isPlaying ? 'fa-pause' : 'fa-play'} text-[10px]"></i>
+            <button type="button" data-action="play" title="単体試聴" class="w-7 h-7 rounded-md ${isPlayingSingle ? 'bg-indigo-600 text-white' : 'bg-zinc-800 hover:bg-zinc-700 text-zinc-300'} flex items-center justify-center transition">
+              <i class="fa-solid ${isPlayingSingle ? 'fa-pause' : 'fa-play'} text-[10px]"></i>
             </button>
             <button type="button" data-action="up" title="上へ移動" ${idx === 0 ? 'disabled' : ''} class="w-7 h-7 rounded-md bg-zinc-800 hover:bg-zinc-700 disabled:opacity-30 text-zinc-300 flex items-center justify-center transition">
               <i class="fa-solid fa-chevron-up text-[10px]"></i>
@@ -775,7 +834,6 @@
           }
         });
 
-        // トラック並び替え用ドラッグイベント
         row.addEventListener('dragstart', (e) => {
           state.draggedIndex = idx;
           row.classList.add('dragging');
@@ -833,6 +891,10 @@
       if (fromIdx === toIdx || fromIdx < 0 || toIdx < 0 || fromIdx >= state.tracks.length || toIdx >= state.tracks.length) {
         return;
       }
+      if (state.isPreviewQueue) {
+        stopPlayback();
+        showToast('並び替えのため結合前プレビューを停止しました', 'info');
+      }
       const [moved] = state.tracks.splice(fromIdx, 1);
       state.tracks.splice(toIdx, 0, moved);
       renderTrackList();
@@ -841,7 +903,7 @@
     function removeTrack(index) {
       const target = state.tracks[index];
       if (!target) return;
-      if (state.playingTrackId === target.id) {
+      if (state.isPreviewQueue || state.playingTrackId === target.id) {
         stopPlayback();
       }
       if (target.objectUrl) {
@@ -896,7 +958,6 @@
     let audioCtx = null;
     let analyser = null;
     let sourceNode = null;
-    let animFrameId = null;
 
     function setupVisualizer() {
       if (audioCtx) return;
@@ -946,7 +1007,6 @@
           ctx.fillRect(x + dpr * 0.5, y, Math.max(1, barWidth - dpr * 1.5), barHeight);
         }
       } else {
-        // 待機時のセンターライン
         ctx.strokeStyle = '#272730';
         ctx.lineWidth = dpr;
         ctx.beginPath();
@@ -955,23 +1015,157 @@
         ctx.stroke();
       }
 
-      animFrameId = requestAnimationFrame(drawVisualizer);
+      requestAnimationFrame(drawVisualizer);
+    }
+
+    function clearGapTimers() {
+      if (state.gapTimerId) {
+        clearTimeout(state.gapTimerId);
+        state.gapTimerId = null;
+      }
+      if (state.gapIntervalId) {
+        clearInterval(state.gapIntervalId);
+        state.gapIntervalId = null;
+      }
+      state.isInGapPause = false;
+      state.gapRemainingSec = 0;
     }
 
     function stopPlayback() {
+      clearGapTimers();
       el.audioPlayer.pause();
       el.audioPlayer.currentTime = 0;
       state.playingTrackId = null;
       state.isPlayingResult = false;
+      state.isPreviewQueue = false;
+      state.previewQueueIndex = 0;
       el.iconPlayerToggle.className = 'fa-solid fa-play text-xs ml-0.5';
       el.playerSeek.value = 0;
       el.playerCurrentTime.textContent = '00:00.0';
       renderTrackList();
     }
 
+    function updateQueuePreviewPlayerDisplay() {
+      const track = state.tracks[state.previewQueueIndex];
+      if (!track) return;
+      const totalDur = getTotalPreviewDuration();
+      const curTotal = getCumulativeOffsetBefore(state.previewQueueIndex, state.isInGapPause);
+      el.playerDuration.textContent = formatTime(totalDur);
+      el.playerCurrentTime.textContent = formatTime(Math.min(curTotal, totalDur));
+      if (totalDur > 0) {
+        el.playerSeek.value = String(Math.min(1000, Math.max(0, Math.round((curTotal / totalDur) * 1000))));
+      }
+      if (state.isInGapPause) {
+        el.playerTitle.textContent = `無音区間 (${state.gapRemainingSec.toFixed(1)}s) → 次: ${state.tracks[state.previewQueueIndex + 1]?.name || ''}`;
+      } else {
+        el.playerTitle.textContent = `[${state.previewQueueIndex + 1}/${state.tracks.length}] ${track.name}`;
+      }
+    }
+
+    async function playQueueTrackAt(index, seekWithinTrack = 0) {
+      if (index < 0 || index >= state.tracks.length) {
+        stopPlayback();
+        showToast('結合前プレビューが終了しました', 'info');
+        return;
+      }
+
+      clearGapTimers();
+      state.isPreviewQueue = true;
+      state.previewQueueIndex = index;
+      state.isPlayingResult = false;
+      state.playingTrackId = state.tracks[index].id;
+      state.selectedTrackId = state.tracks[index].id;
+
+      el.playerModeBadge.textContent = 'QUEUE PREVIEW';
+      el.playerModeBadge.className = 'shrink-0 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+      el.btnPlayerToggle.disabled = false;
+      el.btnPlayerStop.disabled = false;
+      el.playerSeek.disabled = false;
+
+      const track = state.tracks[index];
+      if (el.audioPlayer.src !== track.objectUrl) {
+        el.audioPlayer.src = track.objectUrl;
+      }
+
+      const applySeekAndPlay = async () => {
+        if (seekWithinTrack > 0 && Number.isFinite(el.audioPlayer.duration) && el.audioPlayer.duration > 0) {
+          el.audioPlayer.currentTime = Math.min(seekWithinTrack, Math.max(0, el.audioPlayer.duration - 0.05));
+        } else {
+          el.audioPlayer.currentTime = 0;
+        }
+        updateQueuePreviewPlayerDisplay();
+        renderTrackList();
+        try {
+          await el.audioPlayer.play();
+          el.iconPlayerToggle.className = 'fa-solid fa-pause text-xs';
+        } catch (_) {
+          showToast('ブラウザの再生条件によりプレビューを開始できませんでした', 'warning');
+        }
+      };
+
+      if (seekWithinTrack > 0 && (!Number.isFinite(el.audioPlayer.duration) || el.audioPlayer.duration === 0)) {
+        el.audioPlayer.addEventListener('loadedmetadata', applySeekAndPlay, { once: true });
+      } else {
+        await applySeekAndPlay();
+      }
+    }
+
+    function scheduleNextQueueTrackAfterGap(finishedIndex) {
+      const nextIndex = finishedIndex + 1;
+      if (nextIndex >= state.tracks.length) {
+        stopPlayback();
+        showToast('結合前プレビューが終了しました', 'info');
+        return;
+      }
+
+      const gapSec = getGapSeconds();
+      if (gapSec <= 0) {
+        playQueueTrackAt(nextIndex, 0);
+        return;
+      }
+
+      state.isInGapPause = true;
+      state.gapRemainingSec = gapSec;
+      el.iconPlayerToggle.className = 'fa-solid fa-pause text-xs';
+      updateQueuePreviewPlayerDisplay();
+      renderTrackList();
+
+      const startedAt = performance.now();
+      state.gapIntervalId = setInterval(() => {
+        const elapsedSec = (performance.now() - startedAt) / 1000;
+        state.gapRemainingSec = Math.max(0, gapSec - elapsedSec);
+        updateQueuePreviewPlayerDisplay();
+      }, 100);
+
+      state.gapTimerId = setTimeout(() => {
+        clearGapTimers();
+        playQueueTrackAt(nextIndex, 0);
+      }, gapSec * 1000);
+    }
+
+    async function toggleQueuePreview() {
+      if (state.tracks.length < 2) return;
+      setupVisualizer();
+      if (audioCtx && audioCtx.state === 'suspended') {
+        await audioCtx.resume().catch(() => {});
+      }
+
+      if (state.isPreviewQueue) {
+        stopPlayback();
+        return;
+      }
+
+      const startIdx = Math.max(0, state.tracks.findIndex(t => t.id === state.selectedTrackId));
+      await playQueueTrackAt(startIdx, 0);
+    }
+
     async function togglePlayTrack(trackId) {
       const track = state.tracks.find(t => t.id === trackId);
       if (!track) return;
+
+      clearGapTimers();
+      state.isPreviewQueue = false;
+      syncPreviewQueueButtonUI();
 
       setupVisualizer();
       if (audioCtx && audioCtx.state === 'suspended') {
@@ -1009,6 +1203,10 @@
 
     async function togglePlayResult() {
       if (!state.resultUrl) return;
+      clearGapTimers();
+      state.isPreviewQueue = false;
+      syncPreviewQueueButtonUI();
+
       setupVisualizer();
       if (audioCtx && audioCtx.state === 'suspended') {
         await audioCtx.resume().catch(() => {});
@@ -1042,6 +1240,43 @@
       renderTrackList();
     }
 
+    function seekInQueuePreview(targetTotalSec) {
+      const gapSec = getGapSeconds();
+      let cursor = 0;
+      for (let i = 0; i < state.tracks.length; i++) {
+        const dur = state.tracks[i].duration || 0;
+        if (targetTotalSec <= cursor + dur || i === state.tracks.length - 1) {
+          playQueueTrackAt(i, Math.max(0, targetTotalSec - cursor));
+          return;
+        }
+        cursor += dur;
+        if (gapSec > 0) {
+          if (targetTotalSec <= cursor + gapSec) {
+            // 無音区間の途中へシーク
+            clearGapTimers();
+            el.audioPlayer.pause();
+            state.isPreviewQueue = true;
+            state.previewQueueIndex = i;
+            state.isInGapPause = true;
+            const rem = Math.max(0.1, cursor + gapSec - targetTotalSec);
+            state.gapRemainingSec = rem;
+            updateQueuePreviewPlayerDisplay();
+            renderTrackList();
+            state.gapIntervalId = setInterval(() => {
+              state.gapRemainingSec = Math.max(0, state.gapRemainingSec - 0.1);
+              updateQueuePreviewPlayerDisplay();
+            }, 100);
+            state.gapTimerId = setTimeout(() => {
+              clearGapTimers();
+              playQueueTrackAt(i + 1, 0);
+            }, rem * 1000);
+            return;
+          }
+          cursor += gapSec;
+        }
+      }
+    }
+
     // FFmpeg.wasm 初期化（ローカル ./core/ 優先 → CDN フォールバック）
     function setEngineBadge(status, text) {
       el.engineText.textContent = text;
@@ -1063,9 +1298,7 @@
           const buf = await res.arrayBuffer();
           return URL.createObjectURL(new Blob([buf], { type: mimeType }));
         }
-      } catch (_) {
-        // ローカルファイルなし → CDNへフォールバック
-      }
+      } catch (_) {}
       const cdnRes = await fetch(cdnUrl);
       if (!cdnRes.ok) {
         throw new Error(`アセット取得失敗: ${cdnUrl}`);
@@ -1121,6 +1354,7 @@
     async function mergeTracks() {
       if (state.isProcessing || state.tracks.length < 2) return;
 
+      stopPlayback();
       state.isProcessing = true;
       updateSummaryAndMergeButton();
       el.progressPanel.classList.remove('hidden');
@@ -1140,7 +1374,7 @@
         const sampleRate = parseInt(el.settingSamplerate.value, 10) || 44100;
         const channels = parseInt(el.settingChannels.value, 10) || 2;
         const bitrate = el.settingBitrate.value || '192k';
-        const gapSec = Math.max(0, Math.min(30, parseFloat(el.settingGap.value) || 0));
+        const gapSec = getGapSeconds();
         const rawBaseName = (el.settingFilename.value || 'combined_audio').trim().replace(/[\\/:*?"<>|]/g, '_') || 'combined_audio';
         outputName = `${rawBaseName}.${cfg.ext}`;
 
@@ -1160,12 +1394,10 @@
 
           inputArgs.push('-i', inName);
 
-          // 各トラックを統一フォーマットへ正規化（存在しない音声ストリームや形式差を吸収）
           const normLabel = `a${i}`;
           filterParts.push(`[${i}:a]aformat=sample_rates=${sampleRate}:channel_layouts=${channels === 1 ? 'mono' : 'stereo'},aresample=${sampleRate}[${normLabel}]`);
           streamLabels.push(`[${normLabel}]`);
 
-          // 最後のトラック以外に無音を挿入
           if (gapSec > 0 && i < state.tracks.length - 1) {
             const silLabel = `s${i}`;
             filterParts.push(`anullsrc=r=${sampleRate}:cl=${channels === 1 ? 'mono' : 'stereo'},atrim=duration=${gapSec},asetpts=PTS-STARTPTS[${silLabel}]`);
@@ -1224,7 +1456,6 @@
         el.progressStatusText.innerHTML = '<i class="fa-solid fa-circle-exclamation text-rose-400"></i> エラーが発生しました';
         showToast(`結合に失敗しました: ${err?.message || '不明なエラー'}`, 'error');
       } finally {
-        // 仮想メモリ(MEMFS)のクリーンアップ
         if (state.ffmpeg) {
           for (const fname of writtenFiles) {
             try { await state.ffmpeg.deleteFile(fname); } catch (_) {}
@@ -1238,7 +1469,7 @@
       }
     }
 
-    // ドラッグ＆ドロップイベント登録（ページ全体＋ドロップゾーン）
+    // ドラッグ＆ドロップイベント登録
     ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
       window.addEventListener(eventName, (e) => {
         e.preventDefault();
@@ -1293,6 +1524,8 @@
       el.fileInput.click();
     });
 
+    el.btnPreviewQueue.addEventListener('click', toggleQueuePreview);
+
     el.btnAddMore.addEventListener('click', () => {
       el.fileInput.click();
     });
@@ -1306,6 +1539,10 @@
 
     el.btnReverseOrder.addEventListener('click', () => {
       if (state.tracks.length < 2) return;
+      if (state.isPreviewQueue) {
+        stopPlayback();
+        showToast('順序反転のため結合前プレビューを停止しました', 'info');
+      }
       state.tracks.reverse();
       renderTrackList();
       showToast('トラックの順序を反転しました', 'info');
@@ -1323,7 +1560,6 @@
       showToast('キューをすべてクリアしました', 'info');
     });
 
-    // 設定変更イベント
     [el.settingCodec, el.settingBitrate, el.settingSamplerate, el.settingChannels, el.settingFilename].forEach(ctrl => {
       ctrl.addEventListener('change', () => {
         syncCodecUI();
@@ -1336,7 +1572,7 @@
     });
 
     el.settingGap.addEventListener('input', () => {
-      const val = Math.max(0, Math.min(30, parseFloat(el.settingGap.value) || 0));
+      const val = getGapSeconds();
       el.gapDisplay.textContent = `${val.toFixed(1)} 秒`;
       updateSummaryAndMergeButton();
       saveSettings();
@@ -1361,12 +1597,26 @@
 
     // プレイヤーコントロール
     el.btnPlayerToggle.addEventListener('click', () => {
+      if (state.isPreviewQueue) {
+        if (state.isInGapPause) {
+          stopPlayback();
+        } else if (el.audioPlayer.paused) {
+          el.audioPlayer.play().catch(() => {});
+          el.iconPlayerToggle.className = 'fa-solid fa-pause text-xs';
+        } else {
+          el.audioPlayer.pause();
+          el.iconPlayerToggle.className = 'fa-solid fa-play text-xs ml-0.5';
+        }
+        return;
+      }
       if (state.isPlayingResult) {
         togglePlayResult();
       } else if (state.playingTrackId) {
         togglePlayTrack(state.playingTrackId);
       } else if (state.selectedTrackId) {
         togglePlayTrack(state.selectedTrackId);
+      } else if (state.tracks.length >= 2) {
+        toggleQueuePreview();
       } else if (state.tracks[0]) {
         togglePlayTrack(state.tracks[0].id);
       }
@@ -1375,8 +1625,15 @@
     el.btnPlayerStop.addEventListener('click', stopPlayback);
 
     el.playerSeek.addEventListener('input', () => {
-      if (!Number.isFinite(el.audioPlayer.duration) || el.audioPlayer.duration <= 0) return;
       const ratio = parseInt(el.playerSeek.value, 10) / 1000;
+      if (state.isPreviewQueue) {
+        const totalDur = getTotalPreviewDuration();
+        if (totalDur > 0) {
+          seekInQueuePreview(ratio * totalDur);
+        }
+        return;
+      }
+      if (!Number.isFinite(el.audioPlayer.duration) || el.audioPlayer.duration <= 0) return;
       el.audioPlayer.currentTime = ratio * el.audioPlayer.duration;
     });
 
@@ -1386,6 +1643,12 @@
     el.audioPlayer.volume = parseFloat(el.playerVolume.value);
 
     el.audioPlayer.addEventListener('timeupdate', () => {
+      if (state.isPreviewQueue) {
+        if (!state.isInGapPause) {
+          updateQueuePreviewPlayerDisplay();
+        }
+        return;
+      }
       const cur = el.audioPlayer.currentTime || 0;
       const dur = el.audioPlayer.duration || 0;
       el.playerCurrentTime.textContent = formatTime(cur);
@@ -1396,6 +1659,10 @@
     });
 
     el.audioPlayer.addEventListener('ended', () => {
+      if (state.isPreviewQueue) {
+        scheduleNextQueueTrackAfterGap(state.previewQueueIndex);
+        return;
+      }
       stopPlayback();
     });
 
@@ -1447,7 +1714,6 @@
       if (e.target === el.guideModal) closeGuide();
     });
 
-    // 初期起動処理
     if (window.location.protocol === 'file:') {
       document.getElementById('file-protocol-warning').classList.remove('hidden');
     }
