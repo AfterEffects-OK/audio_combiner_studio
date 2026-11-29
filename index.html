@@ -238,7 +238,7 @@
         <!-- シークバー -->
         <div class="flex items-center gap-2.5 pt-0.5">
           <span id="player-seek-current" class="text-[11px] font-mono text-zinc-400 w-14 shrink-0">00:00.0</span>
-          <input id="player-seek-bar" type="range" min="0" max="100" step="0.1" value="0" disabled
+          <input id="player-seek-bar" type="range" min="0" max="100" step="0.05" value="0" disabled
             aria-label="再生位置シークバー"
             class="flex-1 h-2 rounded-lg accent-indigo-500 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed" />
           <span id="player-seek-duration" class="text-[11px] font-mono text-zinc-400 w-14 text-right shrink-0">00:00.0</span>
@@ -571,6 +571,9 @@
     audioPlayer.preload = 'metadata';
     audioPlayer.volume = parseFloat(el.playerVolume.value);
 
+    let seekDebounceId = null;
+    let isApplyingSeek = false;
+
     function formatTime(sec) {
       if (!Number.isFinite(sec) || sec < 0) sec = 0;
       const mins = Math.floor(sec / 60);
@@ -833,6 +836,51 @@
       updateSeekUI(0, dur);
     }
 
+    function waitForAudioMetadata(audio, timeoutMs = 2000) {
+      return new Promise((resolve) => {
+        if (audio.readyState >= 1 && Number.isFinite(audio.duration) && audio.duration > 0) {
+          resolve();
+          return;
+        }
+        const onReady = () => {
+          cleanup();
+          resolve();
+        };
+        const cleanup = () => {
+          clearTimeout(timer);
+          audio.removeEventListener('loadedmetadata', onReady);
+          audio.removeEventListener('canplay', onReady);
+          audio.removeEventListener('error', onReady);
+        };
+        const timer = setTimeout(onReady, timeoutMs);
+        audio.addEventListener('loadedmetadata', onReady, { once: true });
+        audio.addEventListener('canplay', onReady, { once: true });
+        audio.addEventListener('error', onReady, { once: true });
+      });
+    }
+
+    function setAudioTimeImmediate(audio, targetSec, maxDuration = 0) {
+      const upper = Number.isFinite(audio.duration) && audio.duration > 0
+        ? audio.duration
+        : maxDuration;
+      const safeTime = upper > 0
+        ? Math.max(0, Math.min(Math.max(0, upper - 0.02), targetSec))
+        : Math.max(0, targetSec);
+
+      try {
+        if (typeof audio.fastSeek === 'function' && audio.readyState >= 2) {
+          audio.fastSeek(safeTime);
+        } else {
+          audio.currentTime = safeTime;
+        }
+      } catch (_) {
+        try {
+          audio.currentTime = safeTime;
+        } catch (__) {}
+      }
+      return safeTime;
+    }
+
     function updateSummaryAndButtons() {
       const count = state.tracks.length;
       const totalDur = computeTotalDuration();
@@ -871,6 +919,7 @@
     }
 
     function stopPlayback(resetUI = true) {
+      clearTimeout(seekDebounceId);
       clearGapTimers();
       audioPlayer.pause();
       audioPlayer.currentTime = 0;
@@ -899,7 +948,10 @@
       state.playingTrackId = null;
       audioPlayer.pause();
 
-      const elapsedBefore = Math.max(0, Math.min(gapSeg.duration, (parseFloat(el.playerSeekBar.value) || gapSeg.start) - gapSeg.start));
+      const seekPos = parseFloat(el.playerSeekBar.value);
+      const elapsedBefore = Number.isFinite(seekPos)
+        ? Math.max(0, Math.min(gapSeg.duration, seekPos - gapSeg.start))
+        : 0;
       const remaining = Math.max(0.05, gapSeg.duration - elapsedBefore);
       state.gapRemainingSec = remaining;
 
@@ -958,34 +1010,13 @@
       const needsSrcSwitch = audioPlayer.src !== track.objectUrl;
       if (needsSrcSwitch) {
         audioPlayer.src = track.objectUrl;
+        audioPlayer.load();
+        await waitForAudioMetadata(audioPlayer);
+      } else if (audioPlayer.readyState < 1) {
+        await waitForAudioMetadata(audioPlayer);
       }
 
-      const applySeek = () => {
-        const maxDur = Number.isFinite(audioPlayer.duration) && audioPlayer.duration > 0
-          ? audioPlayer.duration
-          : track.duration;
-        const clamped = maxDur > 0 ? Math.max(0, Math.min(maxDur - 0.05, seekOffsetSec)) : Math.max(0, seekOffsetSec);
-        try {
-          audioPlayer.currentTime = clamped;
-        } catch (_) {}
-      };
-
-      if (needsSrcSwitch) {
-        await new Promise((resolve) => {
-          const onMeta = () => {
-            audioPlayer.removeEventListener('loadedmetadata', onMeta);
-            resolve();
-          };
-          const onErr = () => {
-            audioPlayer.removeEventListener('error', onErr);
-            resolve();
-          };
-          audioPlayer.addEventListener('loadedmetadata', onMeta, { once: true });
-          audioPlayer.addEventListener('error', onErr, { once: true });
-          setTimeout(resolve, 1500);
-        });
-      }
-      applySeek();
+      const appliedTime = setAudioTimeImmediate(audioPlayer, seekOffsetSec, track.duration);
 
       el.btnPlayerToggle.disabled = false;
       el.btnPlayerStop.disabled = false;
@@ -1000,8 +1031,8 @@
         updateSeekUI(current, duration);
       } else {
         const dur = Number.isFinite(audioPlayer.duration) && audioPlayer.duration > 0 ? audioPlayer.duration : track.duration;
-        el.playerTimeDisplay.textContent = `${formatTime(audioPlayer.currentTime || 0)} / ${formatTime(dur)}`;
-        updateSeekUI(audioPlayer.currentTime || 0, dur);
+        el.playerTimeDisplay.textContent = `${formatTime(appliedTime)} / ${formatTime(dur)}`;
+        updateSeekUI(appliedTime, dur);
       }
 
       updateSummaryAndButtons();
@@ -1053,31 +1084,18 @@
         stopPlayback(false);
         state.isPlayingResult = true;
         audioPlayer.src = state.resultUrl;
-        await new Promise((resolve) => {
-          if (Number.isFinite(audioPlayer.duration) && audioPlayer.duration > 0) {
-            state.resultDuration = audioPlayer.duration;
-            resolve();
-            return;
-          }
-          const onMeta = () => {
-            if (Number.isFinite(audioPlayer.duration) && audioPlayer.duration > 0) {
-              state.resultDuration = audioPlayer.duration;
-            }
-            resolve();
-          };
-          audioPlayer.addEventListener('loadedmetadata', onMeta, { once: true });
-          audioPlayer.addEventListener('error', resolve, { once: true });
-          setTimeout(resolve, 1500);
-        });
+        audioPlayer.load();
+        await waitForAudioMetadata(audioPlayer);
+        if (Number.isFinite(audioPlayer.duration) && audioPlayer.duration > 0) {
+          state.resultDuration = audioPlayer.duration;
+        }
       }
 
+      let currentTimeVal = audioPlayer.currentTime || 0;
       if (typeof seekOffsetSec === 'number' && Number.isFinite(seekOffsetSec)) {
-        const dur = Number.isFinite(audioPlayer.duration) && audioPlayer.duration > 0
-          ? audioPlayer.duration
-          : state.resultDuration;
-        audioPlayer.currentTime = dur > 0 ? Math.max(0, Math.min(dur - 0.05, seekOffsetSec)) : Math.max(0, seekOffsetSec);
+        currentTimeVal = setAudioTimeImmediate(audioPlayer, seekOffsetSec, state.resultDuration);
       } else if (!wasResultActive) {
-        audioPlayer.currentTime = 0;
+        currentTimeVal = setAudioTimeImmediate(audioPlayer, 0, state.resultDuration);
       }
 
       el.btnPlayerToggle.disabled = false;
@@ -1089,8 +1107,8 @@
       const dur = Number.isFinite(audioPlayer.duration) && audioPlayer.duration > 0
         ? audioPlayer.duration
         : state.resultDuration;
-      el.playerTimeDisplay.textContent = `${formatTime(audioPlayer.currentTime || 0)} / ${dur > 0 ? formatTime(dur) : '--:--.-'}`;
-      updateSeekUI(audioPlayer.currentTime || 0, dur);
+      el.playerTimeDisplay.textContent = `${formatTime(currentTimeVal)} / ${dur > 0 ? formatTime(dur) : '--:--.-'}`;
+      updateSeekUI(currentTimeVal, dur);
 
       updateSummaryAndButtons();
       renderTrackList();
@@ -1127,7 +1145,7 @@
           return;
         }
 
-        const seg = segments.find((s) => clampedTarget >= s.start && clampedTarget < s.end) || segments[segments.length - 1];
+        const seg = segments.find((s) => clampedTarget >= s.start && clampedTarget <= s.end) || segments[segments.length - 1];
         if (seg.type === 'gap') {
           el.playerSeekBar.value = String(clampedTarget);
           enterGapSegment(seg, wasPlaying);
@@ -1142,10 +1160,7 @@
         const dur = Number.isFinite(audioPlayer.duration) && audioPlayer.duration > 0
           ? audioPlayer.duration
           : (state.tracks.find((t) => t.id === state.playingTrackId)?.duration || 0);
-        const nextTime = dur > 0 ? Math.min(dur - 0.05, clampedTarget) : clampedTarget;
-        try {
-          audioPlayer.currentTime = nextTime;
-        } catch (_) {}
+        const nextTime = setAudioTimeImmediate(audioPlayer, clampedTarget, dur);
         el.playerTimeDisplay.textContent = `${formatTime(nextTime)} / ${formatTime(dur)}`;
         updateSeekUI(nextTime, dur);
         return;
@@ -1162,6 +1177,16 @@
       }
     }
 
+    async function commitSeek(val) {
+      if (isApplyingSeek) return;
+      isApplyingSeek = true;
+      try {
+        await seekToTime(val);
+      } finally {
+        isApplyingSeek = false;
+      }
+    }
+
     el.playerSeekBar.addEventListener('pointerdown', () => {
       state.isSeeking = true;
     });
@@ -1172,12 +1197,18 @@
       const dur = getActiveDurationForSeek();
       el.playerSeekCurrent.textContent = formatTime(val);
       el.playerTimeDisplay.textContent = `${formatTime(val)} / ${dur > 0 ? formatTime(dur) : '--:--.-'}`;
+
+      clearTimeout(seekDebounceId);
+      seekDebounceId = setTimeout(() => {
+        commitSeek(val);
+      }, 30);
     });
 
     el.playerSeekBar.addEventListener('change', async () => {
+      clearTimeout(seekDebounceId);
       const val = parseFloat(el.playerSeekBar.value) || 0;
       state.isSeeking = false;
-      await seekToTime(val);
+      await commitSeek(val);
     });
 
     window.addEventListener('pointerup', () => {
