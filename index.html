@@ -12,8 +12,6 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
   <!-- Font Awesome Icons -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
-  <!-- FFmpeg UMD -->
-  <script src="https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/umd/ffmpeg.js"></script>
   <script>
     tailwind.config = {
       darkMode: 'class',
@@ -337,11 +335,11 @@
           <div id="progress-bar" class="h-full bg-gradient-to-r from-indigo-500 to-emerald-400 transition-all duration-200" style="width: 0%"></div>
         </div>
 
-        <details class="text-[11px] text-zinc-400">
+        <details class="text-[11px] text-zinc-400" open>
           <summary class="cursor-pointer hover:text-zinc-200 select-none flex items-center gap-1">
             <span>FFmpeg 実行ログを表示</span>
           </summary>
-          <pre id="ffmpeg-log-box" class="mt-2 p-2.5 rounded-lg bg-zinc-950 border border-studio-border font-mono text-[10px] text-zinc-400 max-h-32 overflow-y-auto whitespace-pre-wrap break-all"></pre>
+          <pre id="ffmpeg-log-box" class="mt-2 p-2.5 rounded-lg bg-zinc-950 border border-studio-border font-mono text-[10px] text-zinc-400 max-h-36 overflow-y-auto whitespace-pre-wrap break-all"></pre>
         </details>
       </div>
 
@@ -417,9 +415,9 @@
           <pre class="bg-zinc-950 p-3 rounded-lg border border-studio-border font-mono text-[11px] text-zinc-300">your-folder/
 ├── index.html          (このファイル)
 └── core/               (新規作成フォルダ)
+    ├── worker.js
     ├── ffmpeg-core.js
-    ├── ffmpeg-core.wasm
-    └── 814.ffmpeg.js   (UMD版ワーカー用チャンク)</pre>
+    └── ffmpeg-core.wasm</pre>
         </div>
       </div>
 
@@ -432,7 +430,7 @@
   </div>
 
   <!-- アプリケーションロジック -->
-  <script>
+  <script type="module">
     const CODEC_CONFIGS = {
       mp3: {
         ext: 'mp3',
@@ -587,7 +585,7 @@
       setTimeout(() => {
         toast.classList.add('opacity-0', 'translate-y-2');
         setTimeout(() => toast.remove(), 300);
-      }, 3600);
+      }, 4200);
     }
 
     function escapeHtml(str) {
@@ -1279,7 +1277,7 @@
       }
     }
 
-    // FFmpeg UMD 初期化（ワーカー＆コアをローカル ./core/ 優先 → CDN フォールバックで Blob URL 化）
+    // FFmpeg ESM 初期化（worker.js / ffmpeg-core.js / ffmpeg-core.wasm を同一オリジン Blob URL 化）
     function setEngineBadge(status, text) {
       el.engineText.textContent = text;
       el.engineDot.className = 'w-2 h-2 rounded-full ' + (
@@ -1326,12 +1324,8 @@
       el.progressPanel.classList.remove('hidden');
       el.progressStatusText.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> FFmpeg WebAssembly エンジンを初期化中...';
 
-      const FFmpegCtor = window.FFmpegWASM?.FFmpeg;
-      if (!FFmpegCtor) {
-        throw new Error('FFmpeg UMD スクリプトが読み込まれていません。');
-      }
-
-      const ffmpeg = new FFmpegCtor();
+      const { FFmpeg } = await import('https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/esm/index.js');
+      const ffmpeg = new FFmpeg();
 
       ffmpeg.on('log', ({ message }) => {
         appendLog(message);
@@ -1343,12 +1337,14 @@
         el.progressBar.style.width = `${pct}%`;
       });
 
-      const workerChunkCdnBase = 'https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/umd/';
+      const workerEsmBase = 'https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/esm/';
       const classWorkerURL = await loadAssetAsBlobUrl(
-        './core/814.ffmpeg.js',
-        `${workerChunkCdnBase}814.ffmpeg.js`,
+        './core/worker.js',
+        `${workerEsmBase}worker.js`,
         'text/javascript',
-        (code) => code.replaceAll('./814.ffmpeg.js', `${workerChunkCdnBase}814.ffmpeg.js`)
+        (code) => code
+          .replaceAll('./const.js', `${workerEsmBase}const.js`)
+          .replaceAll('./errors.js', `${workerEsmBase}errors.js`)
       );
 
       const coreURL = await loadAssetAsBlobUrl(
@@ -1398,6 +1394,7 @@
         const cfg = CODEC_CONFIGS[codecKey] || CODEC_CONFIGS.mp3;
         const sampleRate = parseInt(el.settingSamplerate.value, 10) || 44100;
         const channels = parseInt(el.settingChannels.value, 10) || 2;
+        const channelLayout = channels === 1 ? 'mono' : 'stereo';
         const bitrate = el.settingBitrate.value || '192k';
         const gapSec = getGapSeconds();
         const rawBaseName = (el.settingFilename.value || 'combined_audio').trim().replace(/[\\/:*?"<>|]/g, '_') || 'combined_audio';
@@ -1420,12 +1417,12 @@
           inputArgs.push('-i', inName);
 
           const normLabel = `a${i}`;
-          filterParts.push(`[${i}:a]aformat=sample_rates=${sampleRate}:channel_layouts=${channels === 1 ? 'mono' : 'stereo'},aresample=${sampleRate}[${normLabel}]`);
+          filterParts.push(`[${i}:a]aformat=sample_fmts=fltp|s16:sample_rates=${sampleRate}:channel_layouts=${channelLayout},aresample=async=1:first_pts=0[${normLabel}]`);
           streamLabels.push(`[${normLabel}]`);
 
           if (gapSec > 0 && i < state.tracks.length - 1) {
             const silLabel = `s${i}`;
-            filterParts.push(`anullsrc=r=${sampleRate}:cl=${channels === 1 ? 'mono' : 'stereo'},atrim=duration=${gapSec},asetpts=PTS-STARTPTS[${silLabel}]`);
+            filterParts.push(`anullsrc=r=${sampleRate}:cl=${channelLayout},atrim=duration=${gapSec},asetpts=PTS-STARTPTS[${silLabel}]`);
             streamLabels.push(`[${silLabel}]`);
           }
         }
@@ -1453,7 +1450,10 @@
         el.progressStatusText.innerHTML = '<i class="fa-solid fa-gear fa-spin"></i> 音声を結合・エンコード中...';
         appendLog('$ ffmpeg ' + args.join(' '));
 
-        await ffmpeg.exec(args);
+        const exitCode = await ffmpeg.exec(args);
+        if (exitCode !== 0) {
+          throw new Error(`FFmpeg が終了コード ${exitCode} で終了しました。実行ログを確認してください。`);
+        }
 
         el.progressStatusText.innerHTML = '<i class="fa-solid fa-file-export"></i> 出力ファイルを生成中...';
         const outData = await ffmpeg.readFile(outputName);
@@ -1476,11 +1476,15 @@
 
         showToast('音声の結合が完了しました！', 'success');
       } catch (err) {
+        const detail = err?.message || err?.toString?.() || '不明なエラー';
         console.error('結合処理エラー:', err);
         setEngineBadge('error', 'FFmpeg エラー');
-        appendLog(`[ERROR] ${err?.message || String(err)}`);
+        appendLog(`[ERROR] ${detail}`);
+        if (err?.stack) {
+          appendLog(err.stack);
+        }
         el.progressStatusText.innerHTML = '<i class="fa-solid fa-circle-exclamation text-rose-400"></i> エラーが発生しました';
-        showToast(`結合に失敗しました: ${err?.message || '不明なエラー'}`, 'error');
+        showToast(`結合に失敗しました: ${detail}`, 'error');
       } finally {
         if (state.ffmpeg) {
           for (const fname of writtenFiles) {
