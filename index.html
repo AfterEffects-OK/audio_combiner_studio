@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Audio Combiner Studio — ブラウザ＆ローカル完結型 音声結合ツール</title>
+  <title>Audio Combiner Studio — ブラウザ＆ローカル完結型 音声結合・波形カットツール</title>
   <link rel="icon" type="image/png" href="https://raw.githubusercontent.com/AfterEffects-OK/audio_combiner_studio/main/icon.png" />
 
   <!-- Tailwind CSS -->
@@ -61,6 +61,11 @@
       border-top: 2px solid #818cf8 !important;
     }
 
+    canvas.waveform-canvas {
+      touch-action: none;
+      display: block;
+    }
+
     @keyframes pulseSoft {
       0%, 100% { opacity: 1; }
       50% { opacity: 0.55; }
@@ -86,10 +91,10 @@
           <div class="flex items-center gap-2">
             <h1 class="text-base sm:text-lg font-bold tracking-tight text-white truncate">Audio Combiner Studio</h1>
             <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded text-[10px] font-mono font-medium bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">
-              CLIENT-SIDE FFMPEG
+              WAVEFORM + FFMPEG
             </span>
           </div>
-          <p class="text-xs text-zinc-400 truncate">全コーデック対応・ブラウザ＆ローカル完結型 音声結合・カット・無音分割ワークステーション</p>
+          <p class="text-xs text-zinc-400 truncate">波形カット・0.01s微調整・境界試聴・無音分割ZIP対応 音声ワークステーション</p>
         </div>
       </div>
 
@@ -119,8 +124,8 @@
         </button>
       </div>
       <p class="leading-relaxed text-zinc-300">
-        本ツールは <code class="px-1 py-0.5 rounded bg-zinc-900 text-indigo-300 font-mono">@ffmpeg/ffmpeg</code>（WebAssembly）を使用し、音声ファイルを外部サーバーへ送信せずお使いの端末内だけで結合・カット・エンコードします。
-        <code class="file://</code> で直接開いた場合やオフライン環境で CDN にアクセスできない場合は、ローカルHTTPサーバー（例: <code class="px-1 py-0.5 rounded bg-zinc-900 text-emerald-300 font-mono">npx serve</code> や <code class="px-1 py-0.5 rounded bg-zinc-900 text-emerald-300 font-mono">python -m http.server</code>）経由で開くか、ESM版のコアファイル（<code class="font-mono">ffmpeg-core.js</code> / <code class="font-mono">ffmpeg-core.wasm</code>）を同一フォルダの <code class="font-mono">./core/</code> に配置してください。
+        本ツールは <code class="px-1 py-0.5 rounded bg-zinc-900 text-indigo-300 font-mono">@ffmpeg/ffmpeg</code>（WebAssembly）と Web Audio API を使用し、音声ファイルを外部サーバーへ送信せずお使いの端末内だけで波形解析・カット・結合・無音分割を行います。
+        ローカルHTTPサーバー経由で開くか、ESM版のコアファイル（<code class="font-mono">ffmpeg-core.js</code> / <code class="font-mono">ffmpeg-core.wasm</code>）を同一フォルダの <code class="font-mono">./core/</code> に配置してください。
       </p>
     </div>
   </div>
@@ -145,7 +150,7 @@
               <span class="text-indigo-400 underline underline-offset-4 group-hover:text-indigo-300">ファイルを選択</span>
             </p>
             <p class="text-xs text-zinc-400 mt-1">
-              MP3, WAV, M4A/AAC, FLAC, OGG, Opus, AIFF, WMA ほか、動画ファイル（MP4, MOV, WebM等）からの音声自動抽出にも対応
+              MP3, WAV, M4A/AAC, FLAC, OGG, Opus, AIFF, WMA ほか、動画ファイル（MP4, MOV, WebM等）からの音声抽出にも対応
             </p>
           </div>
         </div>
@@ -160,7 +165,7 @@
               結合キュー
             </h2>
             <span id="track-summary-badge" class="px-2.5 py-0.5 rounded-full text-xs font-mono bg-zinc-800 text-zinc-300 border border-zinc-700/70">
-              0 トラック • 合計 00:00.0
+              0 トラック • 合計 00:00.00
             </span>
           </div>
 
@@ -195,14 +200,14 @@
             <i class="fa-solid fa-music text-lg"></i>
           </div>
           <p class="text-sm font-medium text-zinc-300">まだトラックが追加されていません</p>
-          <p class="text-xs text-zinc-500 mt-1">上のエリアから音声・動画ファイルを追加すると、カット指定やドラッグ並べ替えができます。</p>
+          <p class="text-xs text-zinc-500 mt-1">ファイルを追加すると音声波形が表示され、ハンドルをドラッグして 0.01s 単位でカット位置を指定できます。</p>
         </div>
 
         <!-- トラック一覧 -->
-        <ul id="track-list-container" class="divide-y divide-studio-border/80 max-h-[540px] overflow-y-auto hidden"></ul>
+        <ul id="track-list-container" class="divide-y divide-studio-border/80 max-h-[680px] overflow-y-auto hidden"></ul>
       </div>
 
-      <!-- 試聴プレイヤーバー（シークバー対応） -->
+      <!-- 試聴プレイヤーバー（シークバー＆再生波形対応） -->
       <div id="mini-player-bar" class="bg-studio-panel border border-studio-border rounded-2xl p-4 flex flex-col gap-3 shadow-lg">
         <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3.5">
           <div class="flex items-center gap-3 min-w-0 flex-1">
@@ -220,7 +225,7 @@
                 <span id="player-mode-tag" class="text-[10px] font-mono uppercase tracking-wider px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400">
                   STANDBY
                 </span>
-                <span id="player-time-display" class="text-xs font-mono text-zinc-400 shrink-0">00:00.0 / 00:00.0</span>
+                <span id="player-time-display" class="text-xs font-mono text-zinc-400 shrink-0">00:00.00 / 00:00.00</span>
               </div>
               <p id="player-track-title" class="text-xs sm:text-sm font-medium text-zinc-200 truncate mt-1">
                 トラックまたは完成音声の再生待機中
@@ -235,13 +240,18 @@
           </div>
         </div>
 
+        <!-- プレイヤー波形キャンバス（クリック・ドラッグでシーク） -->
+        <canvas id="player-waveform-canvas"
+          class="w-full h-11 rounded-lg border border-studio-border/80 bg-zinc-950 cursor-pointer"
+          title="クリックまたはドラッグで再生位置をシーク"></canvas>
+
         <!-- シークバー -->
         <div class="flex items-center gap-2.5 pt-0.5">
-          <span id="player-seek-current" class="text-[11px] font-mono text-zinc-400 w-14 shrink-0">00:00.0</span>
-          <input id="player-seek-bar" type="range" min="0" max="100" step="0.05" value="0" disabled
+          <span id="player-seek-current" class="text-[11px] font-mono text-zinc-400 w-16 shrink-0">00:00.00</span>
+          <input id="player-seek-bar" type="range" min="0" max="100" step="0.01" value="0" disabled
             aria-label="再生位置シークバー"
             class="flex-1 h-2 rounded-lg accent-indigo-500 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed" />
-          <span id="player-seek-duration" class="text-[11px] font-mono text-zinc-400 w-14 text-right shrink-0">00:00.0</span>
+          <span id="player-seek-duration" class="text-[11px] font-mono text-zinc-400 w-16 text-right shrink-0">00:00.00</span>
         </div>
       </div>
 
@@ -281,10 +291,10 @@
               <span id="pad-pre-badge" class="text-[11px] font-mono text-indigo-300">0.15 秒</span>
             </div>
             <div class="flex items-center gap-2">
-              <input id="pad-pre-range" type="range" min="0" max="2" step="0.05" value="0.15"
+              <input id="pad-pre-range" type="range" min="0" max="2" step="0.01" value="0.15"
                 aria-label="語頭余白スライダー"
                 class="flex-1 accent-indigo-500 cursor-pointer" />
-              <input id="pad-pre-number" type="number" min="0" max="10" step="0.05" value="0.15"
+              <input id="pad-pre-number" type="number" min="0" max="10" step="0.01" value="0.15"
                 aria-label="語頭余白秒数"
                 class="w-20 rounded-lg bg-zinc-950 border border-studio-border focus:border-indigo-500 px-2 py-1 text-xs font-mono text-right text-white outline-none" />
               <span class="text-[11px] font-mono text-zinc-400">sec</span>
@@ -301,10 +311,10 @@
               <span id="pad-post-badge" class="text-[11px] font-mono text-indigo-300">0.25 秒</span>
             </div>
             <div class="flex items-center gap-2">
-              <input id="pad-post-range" type="range" min="0" max="2" step="0.05" value="0.25"
+              <input id="pad-post-range" type="range" min="0" max="2" step="0.01" value="0.25"
                 aria-label="語尾余白スライダー"
                 class="flex-1 accent-indigo-500 cursor-pointer" />
-              <input id="pad-post-number" type="number" min="0" max="10" step="0.05" value="0.25"
+              <input id="pad-post-number" type="number" min="0" max="10" step="0.01" value="0.25"
                 aria-label="語尾余白秒数"
                 class="w-20 rounded-lg bg-zinc-950 border border-studio-border focus:border-indigo-500 px-2 py-1 text-xs font-mono text-right text-white outline-none" />
               <span class="text-[11px] font-mono text-zinc-400">sec</span>
@@ -327,7 +337,7 @@
             <label for="silence-min-sec" class="block text-[11px] font-semibold text-zinc-300">
               最小無音長 (秒)
             </label>
-            <input id="silence-min-sec" type="number" min="0.1" max="10" step="0.05" value="0.50"
+            <input id="silence-min-sec" type="number" min="0.1" max="10" step="0.01" value="0.50"
               class="w-full rounded-lg bg-studio-card border border-studio-border focus:border-indigo-500 px-2.5 py-1.5 text-xs font-mono text-right text-white outline-none" />
           </div>
 
@@ -368,7 +378,7 @@
       </div>
     </section>
 
-    <!-- 右カラム：出力コーデック・エンコード設定＆実行（5/12） -->
+    <!-- 右カラム：出力コーデック・エンコード設定＆実行・ショートカット一覧（5/12） -->
     <section class="lg:col-span-5 flex flex-col gap-5">
 
       <div class="bg-studio-panel border border-studio-border rounded-2xl p-5 shadow-xl shadow-black/25 space-y-5">
@@ -477,6 +487,62 @@
         </button>
       </div>
 
+      <!-- コンパクトなキーボードショートカット一覧 -->
+      <div id="shortcut-help-card" class="bg-studio-panel border border-studio-border rounded-2xl px-4 py-3 shadow-lg">
+        <details class="group text-xs" open>
+          <summary class="list-none flex items-center justify-between gap-2 cursor-pointer select-none text-zinc-300 hover:text-white transition">
+            <span class="font-semibold flex items-center gap-2">
+              <i class="fa-solid fa-keyboard text-indigo-400"></i>
+              <span>キーボードショートカット</span>
+            </span>
+            <span class="flex items-center gap-2 text-[11px] font-mono">
+              <span id="shortcut-active-boundary-badge"
+                class="px-1.5 py-0.5 rounded bg-indigo-500/15 border border-indigo-500/30 text-[10px] text-indigo-300">
+                対象: 開始位置
+              </span>
+              <i class="fa-solid fa-chevron-down text-[10px] text-zinc-400 transition-transform duration-200 group-open:rotate-180"></i>
+            </span>
+          </summary>
+
+          <div class="mt-3 pt-3 border-t border-studio-border/80 grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
+            <div class="flex items-center justify-between gap-2 rounded-lg bg-studio-card/80 border border-studio-border/70 px-2.5 py-1.5">
+              <span class="text-zinc-300">再生 / 一時停止</span>
+              <kbd class="px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-700 font-mono text-[10px] text-indigo-300 shrink-0">
+                Space
+              </kbd>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 rounded-lg bg-studio-card/80 border border-studio-border/70 px-2.5 py-1.5">
+              <span class="text-zinc-300">選択境界を 0.01s 微調整</span>
+              <span class="flex items-center gap-1 shrink-0 font-mono text-[10px] text-cyan-300">
+                <kbd class="px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-700">←</kbd>
+                <kbd class="px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-700">→</kbd>
+              </span>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 rounded-lg bg-studio-card/80 border border-studio-border/70 px-2.5 py-1.5">
+              <span class="text-zinc-300">選択境界を 0.10s 移動</span>
+              <span class="flex items-center gap-1 shrink-0 font-mono text-[10px] text-cyan-300">
+                <kbd class="px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-700">Shift</kbd>
+                <span>+</span>
+                <kbd class="px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-700">←/→</kbd>
+              </span>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 rounded-lg bg-studio-card/80 border border-studio-border/70 px-2.5 py-1.5">
+              <span class="text-zinc-300">開始 / 終了ターゲット切替</span>
+              <kbd class="px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-700 font-mono text-[10px] text-zinc-200 shrink-0">
+                開始/終了操作
+              </kbd>
+            </div>
+          </div>
+
+          <p class="mt-2 text-[10px] text-zinc-500 leading-relaxed">
+            ※ 入力欄にフォーカス中はショートカットを無効化します。波形上では左右ハンドルのドラッグでカット位置を指定、ホイールで拡大縮小できます。
+          </p>
+        </details>
+      </div>
+
       <!-- 進捗カード（残り時間表示＆キャンセルボタン） -->
       <div id="progress-panel" class="hidden bg-studio-panel border border-studio-border rounded-2xl p-4 space-y-2.5 shadow-lg">
         <div class="flex items-center justify-between text-xs gap-2">
@@ -524,7 +590,7 @@
         </div>
       </div>
 
-      <!-- FFmpeg 実行ログ（エンコード完了カードの下に配置） -->
+      <!-- FFmpeg 実行ログ -->
       <div id="log-panel" class="hidden bg-studio-panel border border-studio-border rounded-2xl px-4 py-3 shadow-lg">
         <details class="text-[11px] text-zinc-400" open>
           <summary class="cursor-pointer hover:text-zinc-200 select-none flex items-center gap-1.5 font-medium">
@@ -628,6 +694,7 @@
       minSilenceSec: 0.5,
     };
 
+    const ZOOM_LEVELS = [1, 2, 4, 8, 16, 32, 64];
     const STORAGE_KEY = 'audio_combiner_studio_settings_v1';
 
     const state = {
@@ -642,9 +709,13 @@
       gapTimerId: null,
       gapIntervalId: null,
       isSeeking: false,
+      isManualPanning: false,
+      boundaryCheck: null, // { trackId, boundaryType, anchorSec, startSec, endSec }
+      activeBoundaryTarget: { trackId: null, boundary: 'start' },
       resultUrl: null,
       resultFilename: null,
       resultDuration: 0,
+      resultPeaks: [],
       ffmpeg: null,
       ffmpegLoaded: false,
       isProcessing: false,
@@ -682,6 +753,7 @@
       btnResetSettings: document.getElementById('btn-reset-settings'),
       btnMerge: document.getElementById('btn-merge'),
       btnMergeLabel: document.getElementById('btn-merge-label'),
+      shortcutActiveBoundaryBadge: document.getElementById('shortcut-active-boundary-badge'),
       progressPanel: document.getElementById('progress-panel'),
       progressStatusText: document.getElementById('progress-status-text'),
       progressEtaText: document.getElementById('progress-eta-text'),
@@ -706,6 +778,7 @@
       playerTimeDisplay: document.getElementById('player-time-display'),
       playerTrackTitle: document.getElementById('player-track-title'),
       playerVolume: document.getElementById('player-volume'),
+      playerWaveformCanvas: document.getElementById('player-waveform-canvas'),
       playerSeekBar: document.getElementById('player-seek-bar'),
       playerSeekCurrent: document.getElementById('player-seek-current'),
       playerSeekDuration: document.getElementById('player-seek-duration'),
@@ -736,13 +809,18 @@
     let seekDebounceId = null;
     let isApplyingSeek = false;
 
+    function roundCentisecond(sec) {
+      if (!Number.isFinite(sec)) return 0;
+      return Math.round(sec * 100) / 100;
+    }
+
     function formatTime(sec) {
       if (!Number.isFinite(sec) || sec < 0) sec = 0;
       const mins = Math.floor(sec / 60);
       const rem = sec % 60;
       const wholeSec = Math.floor(rem);
-      const tenths = Math.floor((rem - wholeSec) * 10);
-      return `${String(mins).padStart(2, '0')}:${String(wholeSec).padStart(2, '0')}.${tenths}`;
+      const centis = Math.min(99, Math.floor((rem - wholeSec) * 100));
+      return `${String(mins).padStart(2, '0')}:${String(wholeSec).padStart(2, '0')}.${String(centis).padStart(2, '0')}`;
     }
 
     function formatEta(seconds) {
@@ -834,14 +912,82 @@
         ? track.trimEnd
         : fullDur;
 
-      const start = fullDur > 0 ? Math.min(rawStart, Math.max(0, fullDur - 0.1)) : rawStart;
-      const end = fullDur > 0 ? Math.max(start + 0.1, Math.min(rawEnd, fullDur)) : Math.max(start, rawEnd);
+      const start = fullDur > 0 ? Math.min(rawStart, Math.max(0, fullDur - 0.05)) : rawStart;
+      const end = fullDur > 0 ? Math.max(start + 0.05, Math.min(rawEnd, fullDur)) : Math.max(start, rawEnd);
 
       return {
-        start: Math.round(start * 100) / 100,
-        end: Math.round(end * 100) / 100,
+        start: roundCentisecond(start),
+        end: roundCentisecond(end),
         duration: Math.max(0, end - start),
       };
+    }
+
+    function getTrackViewWindow(track) {
+      const duration = Number.isFinite(track.duration) && track.duration > 0 ? track.duration : 0;
+      const zoom = Number.isFinite(track.zoomLevel) && track.zoomLevel >= 1 ? track.zoomLevel : 1;
+
+      if (duration <= 0 || zoom <= 1) {
+        return { viewStart: 0, viewEnd: duration, viewSpan: duration, zoom: 1 };
+      }
+
+      const viewSpan = Math.max(0.5, duration / zoom);
+      const maxStart = Math.max(0, duration - viewSpan);
+      const rawStart = Number.isFinite(track.viewStartSec) ? track.viewStartSec : 0;
+      const viewStart = Math.max(0, Math.min(maxStart, rawStart));
+      const viewEnd = Math.min(duration, viewStart + viewSpan);
+
+      return { viewStart, viewEnd, viewSpan: Math.max(0.05, viewEnd - viewStart), zoom };
+    }
+
+    function focusViewAroundSec(track, targetSec) {
+      const duration = Number.isFinite(track.duration) && track.duration > 0 ? track.duration : 0;
+      const { viewSpan, zoom } = getTrackViewWindow(track);
+      if (duration <= 0 || zoom <= 1) return;
+
+      const maxStart = Math.max(0, duration - viewSpan);
+      track.viewStartSec = Math.max(0, Math.min(maxStart, roundCentisecond(targetSec - viewSpan * 0.5)));
+    }
+
+    function followPlayheadInZoomedView(track, playheadSec) {
+      if (!track || state.isManualPanning) return false;
+      const duration = Number.isFinite(track.duration) && track.duration > 0 ? track.duration : 0;
+      const zoom = Number.isFinite(track.zoomLevel) && track.zoomLevel >= 1 ? track.zoomLevel : 1;
+
+      if (duration <= 0 || zoom <= 1 || !Number.isFinite(playheadSec)) {
+        return false;
+      }
+
+      const viewSpan = Math.max(0.5, duration / zoom);
+      const maxStart = Math.max(0, duration - viewSpan);
+      const currentStart = Math.max(0, Math.min(maxStart, Number(track.viewStartSec) || 0));
+
+      let nextStart = currentStart;
+      if (playheadSec > currentStart + viewSpan * 0.80) {
+        nextStart = playheadSec - viewSpan * 0.30;
+      } else if (playheadSec < currentStart + viewSpan * 0.10) {
+        nextStart = playheadSec - viewSpan * 0.25;
+      }
+
+      nextStart = Math.max(0, Math.min(maxStart, roundCentisecond(nextStart)));
+      if (Math.abs(nextStart - currentStart) >= 0.01) {
+        track.viewStartSec = nextStart;
+        return true;
+      }
+      return false;
+    }
+
+    function updateShortcutTargetIndicator() {
+      if (!el.shortcutActiveBoundaryBadge) return;
+      const side = state.activeBoundaryTarget?.boundary === 'end' ? '終了位置' : '開始位置';
+      el.shortcutActiveBoundaryBadge.textContent = `対象: ${side}`;
+    }
+
+    function setActiveBoundaryTarget(trackId, boundary = 'start') {
+      state.activeBoundaryTarget = {
+        trackId,
+        boundary: boundary === 'end' ? 'end' : 'start',
+      };
+      updateShortcutTargetIndicator();
     }
 
     function setFFmpegBadge(status, text) {
@@ -968,6 +1114,7 @@
       if (!state.isSeeking) {
         updateSeekBarFromPlayer();
       }
+      renderPlayerWaveform();
     }
 
     function syncTargetTrackSelect() {
@@ -1056,6 +1203,9 @@
     }
 
     function getActiveDurationForSeek() {
+      if (state.boundaryCheck && state.playingTrackId === state.boundaryCheck.trackId) {
+        return Math.max(0.05, state.boundaryCheck.endSec - state.boundaryCheck.startSec);
+      }
       if (state.isPlayingResult) {
         if (Number.isFinite(audioPlayer.duration) && audioPlayer.duration > 0) {
           return audioPlayer.duration;
@@ -1084,7 +1234,7 @@
       const validCur = Math.max(0, Math.min(validDur > 0 ? validDur : 0, Number.isFinite(currentSec) ? currentSec : 0));
 
       el.playerSeekCurrent.textContent = formatTime(validCur);
-      el.playerSeekDuration.textContent = validDur > 0 ? formatTime(validDur) : '--:--.-';
+      el.playerSeekDuration.textContent = validDur > 0 ? formatTime(validDur) : '--:--.--';
 
       const canSeek = validDur > 0 && (
         state.playingTrackId !== null ||
@@ -1101,6 +1251,13 @@
     }
 
     function updateSeekBarFromPlayer() {
+      if (state.boundaryCheck && state.playingTrackId === state.boundaryCheck.trackId) {
+        const bc = state.boundaryCheck;
+        const winDur = Math.max(0.05, bc.endSec - bc.startSec);
+        const relCur = Math.max(0, Math.min(winDur, (audioPlayer.currentTime || bc.startSec) - bc.startSec));
+        updateSeekUI(relCur, winDur);
+        return;
+      }
       if (state.isPlayingResult) {
         const dur = Number.isFinite(audioPlayer.duration) && audioPlayer.duration > 0
           ? audioPlayer.duration
@@ -1171,6 +1328,434 @@
       return safeTime;
     }
 
+    // 波形ピーク抽出・描画
+    async function extractWaveformPeaks(fileOrBlob, durationSec = 0) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return [];
+
+      const bucketCount = Math.min(4000, Math.max(800, Math.ceil((durationSec || 60) * 4)));
+      const audioCtx = new AudioCtx();
+      try {
+        const arrayBuffer = await fileOrBlob.arrayBuffer();
+        const audioBuffer = await audioCtx.decodeAudioData(arrayBuffer);
+        const totalSamples = audioBuffer.length;
+        const numChannels = audioBuffer.numberOfChannels;
+        if (totalSamples === 0 || numChannels === 0) return [];
+
+        const channels = [];
+        for (let ch = 0; ch < numChannels; ch++) {
+          channels.push(audioBuffer.getChannelData(ch));
+        }
+
+        const bins = Math.min(bucketCount, totalSamples);
+        const blockSize = totalSamples / bins;
+        const peaks = new Array(bins);
+
+        for (let i = 0; i < bins; i++) {
+          const start = Math.floor(i * blockSize);
+          const end = Math.max(start + 1, Math.floor((i + 1) * blockSize));
+          let maxPeak = 0;
+
+          for (let ch = 0; ch < numChannels; ch++) {
+            const data = channels[ch];
+            for (let s = start; s < end && s < totalSamples; s++) {
+              const amp = Math.abs(data[s]);
+              if (amp > maxPeak) maxPeak = amp;
+            }
+          }
+          peaks[i] = Math.min(1, maxPeak);
+        }
+
+        return peaks;
+      } catch (_) {
+        return [];
+      } finally {
+        await audioCtx.close().catch(() => {});
+      }
+    }
+
+    function renderZoomedWaveformCanvas(canvas, track, trim, playheadSec = null) {
+      if (!canvas) return;
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.getBoundingClientRect();
+      const width = Math.max(120, Math.floor(rect.width || 400));
+      const height = Math.max(52, Math.floor(rect.height || 72));
+
+      if (canvas.width !== width * dpr || canvas.height !== height * dpr) {
+        canvas.width = width * dpr;
+        canvas.height = height * dpr;
+      }
+
+      const ctx = canvas.getContext('2d');
+      ctx.save();
+      ctx.scale(dpr, dpr);
+      ctx.clearRect(0, 0, width, height);
+
+      ctx.fillStyle = '#09090b';
+      ctx.fillRect(0, 0, width, height);
+
+      const duration = Number.isFinite(track.duration) && track.duration > 0 ? track.duration : 0;
+      const { viewStart, viewEnd, viewSpan } = getTrackViewWindow(track);
+      const peaks = Array.isArray(track.peaks) ? track.peaks : [];
+
+      const secToX = (sec) => {
+        if (viewSpan <= 0) return 0;
+        return ((sec - viewStart) / viewSpan) * width;
+      };
+
+      const startX = secToX(trim.start);
+      const endX = secToX(trim.end);
+
+      const clampedStartX = Math.max(0, Math.min(width, startX));
+      const clampedEndX = Math.max(0, Math.min(width, endX));
+      if (clampedEndX > clampedStartX) {
+        ctx.fillStyle = 'rgba(99, 102, 241, 0.14)';
+        ctx.fillRect(clampedStartX, 0, clampedEndX - clampedStartX, height);
+      }
+
+      const midY = height / 2;
+      const maxBarH = (height - 12) / 2;
+
+      if (peaks.length > 0 && duration > 0 && viewSpan > 0) {
+        const startIdx = Math.max(0, Math.floor((viewStart / duration) * peaks.length));
+        const endIdx = Math.min(peaks.length, Math.ceil((viewEnd / duration) * peaks.length));
+        const visibleCount = Math.max(1, endIdx - startIdx);
+        const barStep = width / visibleCount;
+        const barWidth = Math.max(1, barStep * 0.72);
+
+        for (let i = startIdx; i < endIdx; i++) {
+          const localIdx = i - startIdx;
+          const x = localIdx * barStep;
+          const centerX = x + barStep * 0.5;
+          const inKeepRange = centerX >= startX && centerX <= endX;
+          const amp = Math.max(0.03, peaks[i]);
+          const barH = Math.max(2, amp * maxBarH);
+
+          ctx.fillStyle = inKeepRange ? '#818cf8' : '#3f3f46';
+          ctx.fillRect(x, midY - barH, barWidth, barH * 2);
+        }
+      } else {
+        ctx.strokeStyle = '#3f3f46';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(0, midY);
+        ctx.lineTo(width, midY);
+        ctx.stroke();
+      }
+
+      ctx.fillStyle = 'rgba(9, 9, 11, 0.65)';
+      if (startX > 0) {
+        ctx.fillRect(0, 0, Math.min(width, startX), height);
+      }
+      if (endX < width) {
+        const rightStart = Math.max(0, endX);
+        ctx.fillRect(rightStart, 0, width - rightStart, height);
+      }
+
+      if (startX >= -4 && startX <= width + 4) {
+        ctx.strokeStyle = '#6366f1';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(startX, 0);
+        ctx.lineTo(startX, height);
+        ctx.stroke();
+
+        ctx.fillStyle = '#6366f1';
+        ctx.fillRect(startX - 5, 0, 10, 12);
+      }
+
+      if (endX >= -4 && endX <= width + 4) {
+        ctx.strokeStyle = '#22d3ee';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(endX, 0);
+        ctx.lineTo(endX, height);
+        ctx.stroke();
+
+        ctx.fillStyle = '#22d3ee';
+        ctx.fillRect(endX - 5, height - 12, 10, 12);
+      }
+
+      if (typeof playheadSec === 'number' && Number.isFinite(playheadSec) && viewSpan > 0) {
+        const playX = secToX(playheadSec);
+        if (playX >= 0 && playX <= width) {
+          ctx.strokeStyle = '#34d399';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(playX, 0);
+          ctx.lineTo(playX, height);
+          ctx.stroke();
+        }
+      }
+
+      ctx.restore();
+    }
+
+    function buildQueueCompositePeaks(bucketCount = 600) {
+      const { segments, totalDuration } = getQueueTimelineSegments();
+      if (totalDuration <= 0 || segments.length === 0) return { peaks: [], totalDuration: 0 };
+
+      const peaks = new Array(bucketCount).fill(0.02);
+      for (let i = 0; i < bucketCount; i++) {
+        const t = ((i + 0.5) / bucketCount) * totalDuration;
+        const seg = segments.find((s) => t >= s.start && t <= s.end);
+        if (!seg || seg.type === 'gap') {
+          peaks[i] = 0.015;
+          continue;
+        }
+        const tr = seg.track;
+        const dur = tr.duration || 0;
+        const arr = tr.peaks || [];
+        if (dur > 0 && arr.length > 0) {
+          const offsetInTrim = Math.max(0, t - seg.start);
+          const srcSec = Math.min(dur, seg.trim.start + offsetInTrim);
+          const idx = Math.min(arr.length - 1, Math.max(0, Math.floor((srcSec / dur) * arr.length)));
+          peaks[i] = arr[idx];
+        } else {
+          peaks[i] = 0.25;
+        }
+      }
+
+      return { peaks, totalDuration };
+    }
+
+    function renderPlayerWaveform() {
+      const canvas = el.playerWaveformCanvas;
+      if (!canvas) return;
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.getBoundingClientRect();
+      const width = Math.max(120, Math.floor(rect.width || 400));
+      const height = Math.max(36, Math.floor(rect.height || 44));
+
+      if (canvas.width !== width * dpr || canvas.height !== height * dpr) {
+        canvas.width = width * dpr;
+        canvas.height = height * dpr;
+      }
+
+      const ctx = canvas.getContext('2d');
+      ctx.save();
+      ctx.scale(dpr, dpr);
+      ctx.clearRect(0, 0, width, height);
+
+      ctx.fillStyle = '#09090b';
+      ctx.fillRect(0, 0, width, height);
+
+      let peaks = [];
+      let totalDur = 0;
+      let curPos = 0;
+
+      if (state.isPlayingResult) {
+        peaks = state.resultPeaks || [];
+        totalDur = (Number.isFinite(audioPlayer.duration) && audioPlayer.duration > 0)
+          ? audioPlayer.duration
+          : (state.resultDuration || 0);
+        curPos = audioPlayer.currentTime || 0;
+      } else if (state.isPreviewQueue) {
+        const built = buildQueueCompositePeaks(600);
+        peaks = built.peaks;
+        totalDur = built.totalDuration;
+        curPos = getCurrentQueueTimelinePosition().current;
+      } else if (state.playingTrackId) {
+        const tr = state.tracks.find((t) => t.id === state.playingTrackId);
+        if (tr) {
+          const trim = getTrackTrimRange(tr);
+          peaks = tr.peaks || [];
+          totalDur = trim.duration;
+          curPos = Math.max(0, (audioPlayer.currentTime || 0) - trim.start);
+        }
+      } else if (state.tracks.length > 0) {
+        const built = buildQueueCompositePeaks(600);
+        peaks = built.peaks;
+        totalDur = built.totalDuration;
+        curPos = 0;
+      } else if (state.resultUrl) {
+        peaks = state.resultPeaks || [];
+        totalDur = state.resultDuration || 0;
+        curPos = 0;
+      }
+
+      const midY = height / 2;
+      const maxBarH = (height - 8) / 2;
+      const progressRatio = totalDur > 0 ? Math.max(0, Math.min(1, curPos / totalDur)) : 0;
+      const playX = progressRatio * width;
+
+      if (peaks.length > 0) {
+        const barStep = width / peaks.length;
+        const barWidth = Math.max(1, barStep * 0.72);
+        for (let i = 0; i < peaks.length; i++) {
+          const x = i * barStep;
+          const amp = Math.max(0.03, peaks[i]);
+          const barH = Math.max(2, amp * maxBarH);
+          ctx.fillStyle = x <= playX ? '#6366f1' : '#3f3f46';
+          ctx.fillRect(x, midY - barH, barWidth, barH * 2);
+        }
+      } else {
+        ctx.strokeStyle = '#27272f';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(0, midY);
+        ctx.lineTo(width, midY);
+        ctx.stroke();
+      }
+
+      if (totalDur > 0) {
+        ctx.strokeStyle = '#34d399';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(playX, 0);
+        ctx.lineTo(playX, height);
+        ctx.stroke();
+      }
+
+      ctx.restore();
+    }
+
+    function refreshTrackRowCanvasAndPan(trackId) {
+      const track = state.tracks.find((t) => t.id === trackId);
+      if (!track) return;
+      const trim = getTrackTrimRange(track);
+      const row = el.trackList?.querySelector(`.track-item[data-track-id="${CSS.escape(trackId)}"]`);
+      if (!row) return;
+
+      const playhead = (state.playingTrackId === trackId && !audioPlayer.paused)
+        ? (audioPlayer.currentTime || 0)
+        : null;
+
+      const canvas = row.querySelector('canvas.waveform-canvas');
+      if (canvas) {
+        renderZoomedWaveformCanvas(canvas, track, trim, playhead);
+      }
+
+      const panInput = row.querySelector('input[data-action="pan-range"]');
+      if (panInput && !state.isManualPanning) {
+        const { viewStart, viewSpan } = getTrackViewWindow(track);
+        const maxPan = Math.max(0, (track.duration || 0) - viewSpan);
+        panInput.max = maxPan.toFixed(2);
+        panInput.value = viewStart.toFixed(2);
+      }
+    }
+
+    function attachWaveformInteraction(canvas, trackId) {
+      let dragMode = null; // 'start' | 'end' | 'seek' | null
+
+      const getSecFromEvent = (e) => {
+        const track = state.tracks.find((t) => t.id === trackId);
+        const rect = canvas.getBoundingClientRect();
+        if (!track || !track.duration || rect.width <= 0) return 0;
+        const { viewStart, viewSpan } = getTrackViewWindow(track);
+        const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+        return roundCentisecond(viewStart + ratio * viewSpan);
+      };
+
+      const updateCursor = (e) => {
+        const track = state.tracks.find((t) => t.id === trackId);
+        const rect = canvas.getBoundingClientRect();
+        if (!track || !track.duration || rect.width <= 0) return;
+        const trim = getTrackTrimRange(track);
+        const { viewStart, viewSpan } = getTrackViewWindow(track);
+        const x = e.clientX - rect.left;
+        const startX = ((trim.start - viewStart) / viewSpan) * rect.width;
+        const endX = ((trim.end - viewStart) / viewSpan) * rect.width;
+
+        if (Math.abs(x - startX) <= 10 || Math.abs(x - endX) <= 10) {
+          canvas.style.cursor = 'ew-resize';
+        } else {
+          canvas.style.cursor = 'pointer';
+        }
+      };
+
+      canvas.addEventListener('pointermove', (e) => {
+        if (!dragMode) {
+          updateCursor(e);
+          return;
+        }
+        const track = state.tracks.find((t) => t.id === trackId);
+        if (!track) return;
+        const trim = getTrackTrimRange(track);
+        const sec = getSecFromEvent(e);
+
+        if (dragMode === 'start') {
+          setActiveBoundaryTarget(trackId, 'start');
+          updateTrackTrim(trackId, sec, trim.end);
+        } else if (dragMode === 'end') {
+          setActiveBoundaryTarget(trackId, 'end');
+          updateTrackTrim(trackId, trim.start, sec);
+        } else if (dragMode === 'seek') {
+          const relSec = Math.max(0, sec - trim.start);
+          if (state.playingTrackId === trackId) {
+            seekToTime(relSec);
+          }
+        }
+      });
+
+      canvas.addEventListener('pointerdown', (e) => {
+        if (state.isProcessing) return;
+        e.stopPropagation();
+        const track = state.tracks.find((t) => t.id === trackId);
+        const rect = canvas.getBoundingClientRect();
+        if (!track || !track.duration || rect.width <= 0) return;
+
+        state.selectedTrackId = trackId;
+        el.silenceTargetTrack.value = trackId;
+
+        const trim = getTrackTrimRange(track);
+        const { viewStart, viewSpan } = getTrackViewWindow(track);
+        const x = e.clientX - rect.left;
+        const startX = ((trim.start - viewStart) / viewSpan) * rect.width;
+        const endX = ((trim.end - viewStart) / viewSpan) * rect.width;
+
+        canvas.setPointerCapture(e.pointerId);
+
+        if (Math.abs(x - startX) <= 10) {
+          dragMode = 'start';
+          setActiveBoundaryTarget(trackId, 'start');
+          updateTrackTrim(trackId, getSecFromEvent(e), trim.end);
+        } else if (Math.abs(x - endX) <= 10) {
+          dragMode = 'end';
+          setActiveBoundaryTarget(trackId, 'end');
+          updateTrackTrim(trackId, trim.start, getSecFromEvent(e));
+        } else {
+          dragMode = 'seek';
+          const clickedSec = getSecFromEvent(e);
+          const relSec = Math.max(0, Math.min(trim.duration, clickedSec - trim.start));
+          playSingleTrack(trackId, false, relSec, !audioPlayer.paused && state.playingTrackId === trackId);
+        }
+      });
+
+      const finishDrag = (e) => {
+        if (!dragMode) return;
+        dragMode = null;
+        try { canvas.releasePointerCapture(e.pointerId); } catch (_) {}
+      };
+
+      canvas.addEventListener('pointerup', finishDrag);
+      canvas.addEventListener('pointercancel', finishDrag);
+
+      canvas.addEventListener('wheel', (e) => {
+        const track = state.tracks.find((t) => t.id === trackId);
+        if (!track || !track.duration) return;
+        e.preventDefault();
+        e.stopPropagation();
+
+        const curZoom = track.zoomLevel || 1;
+        const idx = ZOOM_LEVELS.indexOf(curZoom);
+        const safeIdx = idx >= 0 ? idx : 0;
+        const nextZoom = e.deltaY < 0
+          ? ZOOM_LEVELS[Math.min(ZOOM_LEVELS.length - 1, safeIdx + 1)]
+          : ZOOM_LEVELS[Math.max(0, safeIdx - 1)];
+
+        setTrackZoom(trackId, nextZoom);
+      }, { passive: false });
+    }
+
+    el.playerWaveformCanvas.addEventListener('pointerdown', async (e) => {
+      const rect = el.playerWaveformCanvas.getBoundingClientRect();
+      const dur = getActiveDurationForSeek();
+      if (rect.width <= 0 || dur <= 0) return;
+      const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+      await seekToTime(ratio * dur);
+    });
+
     function updateSummaryAndButtons() {
       const count = state.tracks.length;
       const totalDur = computeTotalDuration();
@@ -1223,6 +1808,7 @@
       state.isPlayingResult = false;
       state.isPreviewQueue = false;
       state.previewQueueIndex = 0;
+      state.boundaryCheck = null;
 
       if (resetUI) {
         el.iconPlayerToggle.className = 'fa-solid fa-play text-sm';
@@ -1231,14 +1817,16 @@
         el.playerModeTag.textContent = 'STANDBY';
         el.playerModeTag.className = 'text-[10px] font-mono uppercase tracking-wider px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400';
         el.playerTrackTitle.textContent = 'トラックまたは完成音声の再生待機中';
-        el.playerTimeDisplay.textContent = '00:00.0 / 00:00.0';
+        el.playerTimeDisplay.textContent = '00:00.00 / 00:00.00';
         updateSeekBarFromPlayer();
+        renderPlayerWaveform();
         renderTrackList();
       }
     }
 
     function enterGapSegment(gapSeg, shouldAutoPlay) {
       clearGapTimers();
+      state.boundaryCheck = null;
       state.isInGapPause = true;
       state.previewQueueIndex = gapSeg.nextTrackIndex - 1;
       state.playingTrackId = null;
@@ -1262,6 +1850,7 @@
         if (!state.isSeeking) {
           updateSeekUI(current, duration);
         }
+        renderPlayerWaveform();
       };
 
       updateGapReadout();
@@ -1296,6 +1885,7 @@
       const trim = getTrackTrimRange(track);
 
       clearGapTimers();
+      state.boundaryCheck = null;
       state.isPlayingResult = false;
       state.playingTrackId = track.id;
       state.selectedTrackId = track.id;
@@ -1339,6 +1929,7 @@
 
       updateSummaryAndButtons();
       renderTrackList();
+      renderPlayerWaveform();
 
       if (autoPlay) {
         try {
@@ -1349,6 +1940,73 @@
         }
       } else {
         audioPlayer.pause();
+      }
+    }
+
+    async function previewBoundaryWindow(trackId, boundaryType, { beforeSec = 0.5, afterSec = 0.5 } = {}) {
+      const track = state.tracks.find((t) => t.id === trackId);
+      if (!track) return;
+
+      setActiveBoundaryTarget(trackId, boundaryType);
+      const trim = getTrackTrimRange(track);
+      const maxDuration = Number.isFinite(track.duration) && track.duration > 0
+        ? track.duration
+        : Math.max(trim.end, 1);
+
+      const anchorSec = boundaryType === 'start' ? trim.start : trim.end;
+      const playStartSec = Math.max(0, Math.min(maxDuration, anchorSec - Math.max(0, beforeSec)));
+      const playEndSec = Math.max(
+        playStartSec + 0.05,
+        Math.min(maxDuration, anchorSec + Math.max(0, afterSec))
+      );
+
+      stopPlayback(false);
+      state.isPlayingResult = false;
+      state.isPreviewQueue = false;
+      state.playingTrackId = track.id;
+      state.selectedTrackId = track.id;
+      state.boundaryCheck = {
+        trackId: track.id,
+        boundaryType,
+        anchorSec,
+        startSec: playStartSec,
+        endSec: playEndSec,
+      };
+
+      if (audioPlayer.src !== track.objectUrl) {
+        audioPlayer.src = track.objectUrl;
+        audioPlayer.load();
+        await waitForAudioMetadata(audioPlayer);
+      } else if (audioPlayer.readyState < 1) {
+        await waitForAudioMetadata(audioPlayer);
+      }
+
+      const appliedTime = setAudioTimeImmediate(audioPlayer, playStartSec, maxDuration);
+      focusViewAroundSec(track, anchorSec);
+
+      el.btnPlayerToggle.disabled = false;
+      el.btnPlayerStop.disabled = false;
+      el.iconPlayerToggle.className = 'fa-solid fa-pause text-sm';
+
+      const sideLabel = boundaryType === 'start' ? '開始境界' : '終了境界';
+      el.playerModeTag.textContent = `CHECK ${boundaryType.toUpperCase()}`;
+      el.playerModeTag.className = 'text-[10px] font-mono uppercase tracking-wider px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/30';
+      el.playerTrackTitle.textContent = `${track.name} — ${sideLabel}前後 (${formatTime(playStartSec)}〜${formatTime(playEndSec)})`;
+
+      const winDur = Math.max(0.05, playEndSec - playStartSec);
+      const relPos = Math.max(0, Math.min(winDur, appliedTime - playStartSec));
+      el.playerTimeDisplay.textContent = `${formatTime(relPos)} / ${formatTime(winDur)}`;
+      updateSeekUI(relPos, winDur);
+      updateSummaryAndButtons();
+      renderTrackList();
+      renderPlayerWaveform();
+
+      try {
+        await audioPlayer.play();
+      } catch (err) {
+        console.error('Boundary preview failed:', err);
+        state.boundaryCheck = null;
+        stopPlayback(true);
       }
     }
 
@@ -1409,11 +2067,12 @@
       const dur = Number.isFinite(audioPlayer.duration) && audioPlayer.duration > 0
         ? audioPlayer.duration
         : state.resultDuration;
-      el.playerTimeDisplay.textContent = `${formatTime(currentTimeVal)} / ${dur > 0 ? formatTime(dur) : '--:--.-'}`;
+      el.playerTimeDisplay.textContent = `${formatTime(currentTimeVal)} / ${dur > 0 ? formatTime(dur) : '--:--.--'}`;
       updateSeekUI(currentTimeVal, dur);
 
       updateSummaryAndButtons();
       renderTrackList();
+      renderPlayerWaveform();
 
       if (autoPlay) {
         try {
@@ -1430,6 +2089,19 @@
 
     async function seekToTime(targetSec) {
       const clampedTarget = Math.max(0, Number.isFinite(targetSec) ? targetSec : 0);
+
+      if (state.boundaryCheck && state.playingTrackId === state.boundaryCheck.trackId) {
+        const bc = state.boundaryCheck;
+        const winDur = Math.max(0.05, bc.endSec - bc.startSec);
+        const relTarget = Math.max(0, Math.min(winDur, clampedTarget));
+        const absTarget = bc.startSec + relTarget;
+        const applied = setAudioTimeImmediate(audioPlayer, absTarget, bc.endSec);
+        const nextRel = Math.max(0, Math.min(winDur, applied - bc.startSec));
+        el.playerTimeDisplay.textContent = `${formatTime(nextRel)} / ${formatTime(winDur)}`;
+        updateSeekUI(nextRel, winDur);
+        renderPlayerWaveform();
+        return;
+      }
 
       if (state.isPlayingResult) {
         const shouldPlay = !audioPlayer.paused;
@@ -1468,6 +2140,7 @@
           const nextRel = Math.max(0, Math.min(trim.duration, nextTime - trim.start));
           el.playerTimeDisplay.textContent = `${formatTime(nextRel)} / ${formatTime(trim.duration)}`;
           updateSeekUI(nextRel, trim.duration);
+          renderPlayerWaveform();
         }
         return;
       }
@@ -1502,7 +2175,7 @@
       const val = parseFloat(el.playerSeekBar.value) || 0;
       const dur = getActiveDurationForSeek();
       el.playerSeekCurrent.textContent = formatTime(val);
-      el.playerTimeDisplay.textContent = `${formatTime(val)} / ${dur > 0 ? formatTime(dur) : '--:--.-'}`;
+      el.playerTimeDisplay.textContent = `${formatTime(val)} / ${dur > 0 ? formatTime(dur) : '--:--.--'}`;
 
       clearTimeout(seekDebounceId);
       seekDebounceId = setTimeout(() => {
@@ -1527,6 +2200,30 @@
     audioPlayer.addEventListener('timeupdate', () => {
       if (state.isInGapPause) return;
 
+      if (state.boundaryCheck && state.playingTrackId === state.boundaryCheck.trackId) {
+        const bc = state.boundaryCheck;
+        const cur = audioPlayer.currentTime || 0;
+        if (cur >= bc.endSec) {
+          audioPlayer.pause();
+          state.boundaryCheck = null;
+          el.iconPlayerToggle.className = 'fa-solid fa-play text-sm';
+          el.playerModeTag.textContent = 'STANDBY';
+          el.playerModeTag.className = 'text-[10px] font-mono uppercase tracking-wider px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400';
+          refreshTrackRowCanvasAndPan(bc.trackId);
+          renderPlayerWaveform();
+          return;
+        }
+        const winDur = Math.max(0.05, bc.endSec - bc.startSec);
+        const relCur = Math.max(0, Math.min(winDur, cur - bc.startSec));
+        el.playerTimeDisplay.textContent = `${formatTime(relCur)} / ${formatTime(winDur)}`;
+        if (!state.isSeeking) {
+          updateSeekUI(relCur, winDur);
+        }
+        refreshTrackRowCanvasAndPan(bc.trackId);
+        renderPlayerWaveform();
+        return;
+      }
+
       if (!state.isPlayingResult && state.playingTrackId) {
         const activeTrack = state.tracks.find((t) => t.id === state.playingTrackId);
         if (activeTrack) {
@@ -1535,6 +2232,7 @@
             audioPlayer.dispatchEvent(new Event('ended'));
             return;
           }
+          refreshTrackRowCanvasAndPan(activeTrack.id);
         }
       }
 
@@ -1544,6 +2242,7 @@
         if (!state.isSeeking) {
           updateSeekUI(current, duration);
         }
+        renderPlayerWaveform();
         return;
       }
 
@@ -1556,6 +2255,7 @@
           if (!state.isSeeking) {
             updateSeekUI(relCur, trim.duration);
           }
+          renderPlayerWaveform();
           return;
         }
       }
@@ -1564,10 +2264,11 @@
       const dur = Number.isFinite(audioPlayer.duration) && audioPlayer.duration > 0
         ? audioPlayer.duration
         : (state.isPlayingResult ? state.resultDuration : 0);
-      el.playerTimeDisplay.textContent = `${formatTime(cur)} / ${dur > 0 ? formatTime(dur) : '--:--.-'}`;
+      el.playerTimeDisplay.textContent = `${formatTime(cur)} / ${dur > 0 ? formatTime(dur) : '--:--.--'}`;
       if (!state.isSeeking) {
         updateSeekUI(cur, dur);
       }
+      renderPlayerWaveform();
     });
 
     audioPlayer.addEventListener('pause', () => {
@@ -1653,7 +2354,7 @@
 
         const objectUrl = URL.createObjectURL(file);
         const duration = await probeMediaDuration(objectUrl);
-        added.push({
+        const newTrack = {
           id: `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
           file,
           name: file.name,
@@ -1661,8 +2362,18 @@
           size: file.size,
           duration,
           trimStart: 0,
-          trimEnd: duration > 0 ? Math.round(duration * 100) / 100 : 0,
+          trimEnd: duration > 0 ? roundCentisecond(duration) : 0,
+          zoomLevel: 1,
+          viewStartSec: 0,
+          peaks: [],
           objectUrl,
+        };
+        added.push(newTrack);
+
+        extractWaveformPeaks(file, duration).then((peaks) => {
+          newTrack.peaks = peaks;
+          renderTrackList();
+          renderPlayerWaveform();
         });
       }
 
@@ -1670,6 +2381,9 @@
         state.tracks.push(...added);
         if (!state.selectedTrackId) {
           state.selectedTrackId = added[0].id;
+        }
+        if (!state.activeBoundaryTarget?.trackId) {
+          setActiveBoundaryTarget(added[0].id, 'start');
         }
         if (state.tracks.length === added.length && el.settingFilename.value === 'combined_audio') {
           const base = sanitizeOutputFilename(stripExt(added[0].name), CODEC_CONFIGS[getSettings().codec].ext);
@@ -1679,6 +2393,7 @@
         syncTargetTrackSelect();
         renderTrackList();
         updateSummaryAndButtons();
+        renderPlayerWaveform();
         if (!state.playingTrackId && !state.isPlayingResult && !state.isPreviewQueue) {
           updateSeekBarFromPlayer();
         }
@@ -1690,21 +2405,65 @@
       if (!track) return;
 
       const maxDur = track.duration > 0 ? track.duration : Infinity;
-      const start = Math.max(0, Math.min(maxDur > 0 ? maxDur - 0.1 : Infinity, nextStart));
-      const end = Math.max(start + 0.1, Math.min(maxDur, nextEnd));
+      const start = Math.max(0, Math.min(maxDur > 0 ? maxDur - 0.05 : Infinity, nextStart));
+      const end = Math.max(start + 0.05, Math.min(maxDur, nextEnd));
 
-      track.trimStart = Math.round(start * 100) / 100;
-      track.trimEnd = Math.round(end * 100) / 100;
+      track.trimStart = roundCentisecond(start);
+      track.trimEnd = roundCentisecond(end);
 
       if (state.isPreviewQueue) {
         stopPlayback(true);
       } else {
         renderTrackList();
         updateSummaryAndButtons();
+        renderPlayerWaveform();
         if (!state.isSeeking) {
           updateSeekBarFromPlayer();
         }
       }
+    }
+
+    function nudgeTrimBoundary(trackId, boundary, deltaSec) {
+      const track = state.tracks.find((t) => t.id === trackId);
+      if (!track) return;
+      const trim = getTrackTrimRange(track);
+      setActiveBoundaryTarget(trackId, boundary);
+
+      if (boundary === 'start') {
+        const nextStart = roundCentisecond(trim.start + deltaSec);
+        updateTrackTrim(trackId, nextStart, trim.end);
+        focusViewAroundSec(track, nextStart);
+        refreshTrackRowCanvasAndPan(trackId);
+      } else {
+        const nextEnd = roundCentisecond(trim.end + deltaSec);
+        updateTrackTrim(trackId, trim.start, nextEnd);
+        focusViewAroundSec(track, nextEnd);
+        refreshTrackRowCanvasAndPan(trackId);
+      }
+    }
+
+    function setTrackZoom(trackId, nextZoom) {
+      const track = state.tracks.find((t) => t.id === trackId);
+      if (!track) return;
+      const duration = Number.isFinite(track.duration) && track.duration > 0 ? track.duration : 0;
+      const zoom = Math.max(1, Math.min(64, Number(nextZoom) || 1));
+
+      const anchorSec = (state.playingTrackId === trackId && Number.isFinite(audioPlayer.currentTime))
+        ? audioPlayer.currentTime
+        : (state.activeBoundaryTarget?.boundary === 'end'
+            ? getTrackTrimRange(track).end
+            : getTrackTrimRange(track).start);
+
+      track.zoomLevel = zoom;
+      if (zoom <= 1 || duration <= 0) {
+        track.viewStartSec = 0;
+      } else {
+        const newSpan = Math.max(0.5, duration / zoom);
+        const maxStart = Math.max(0, duration - newSpan);
+        track.viewStartSec = Math.max(0, Math.min(maxStart, roundCentisecond(anchorSec - newSpan * 0.5)));
+      }
+
+      renderTrackList();
     }
 
     function moveTrack(fromIndex, toIndex) {
@@ -1721,6 +2480,7 @@
       syncTargetTrackSelect();
       renderTrackList();
       updateSummaryAndButtons();
+      renderPlayerWaveform();
     }
 
     function removeTrack(trackId) {
@@ -1734,6 +2494,9 @@
       if (state.selectedTrackId === trackId) {
         state.selectedTrackId = state.tracks[0]?.id || null;
       }
+      if (state.activeBoundaryTarget?.trackId === trackId) {
+        setActiveBoundaryTarget(state.tracks[0]?.id || null, 'start');
+      }
       if (state.detectedSourceTrackId === trackId) {
         state.detectedSourceTrackId = null;
         state.detectedSegments = [];
@@ -1742,6 +2505,7 @@
       syncTargetTrackSelect();
       renderTrackList();
       updateSummaryAndButtons();
+      renderPlayerWaveform();
       if (!state.playingTrackId && !state.isPlayingResult && !state.isPreviewQueue) {
         updateSeekBarFromPlayer();
       }
@@ -1756,6 +2520,7 @@
       syncTargetTrackSelect();
       renderTrackList();
       updateSummaryAndButtons();
+      renderPlayerWaveform();
     }
 
     function clearAllTracks() {
@@ -1763,6 +2528,7 @@
       const urls = state.tracks.map((t) => t.objectUrl);
       state.tracks = [];
       state.selectedTrackId = null;
+      setActiveBoundaryTarget(null, 'start');
       state.detectedSourceTrackId = null;
       state.detectedSegments = [];
       el.detectedSegmentsBox.classList.add('hidden');
@@ -1772,6 +2538,7 @@
       syncTargetTrackSelect();
       renderTrackList();
       updateSummaryAndButtons();
+      renderPlayerWaveform();
       updateSeekBarFromPlayer();
     }
 
@@ -1790,11 +2557,15 @@
         const isPlaying = state.playingTrackId === track.id;
         const isSelected = state.selectedTrackId === track.id;
         const trim = getTrackTrimRange(track);
-        const isTrimmed = trim.start > 0.01 || (track.duration > 0 && Math.abs(trim.end - track.duration) > 0.05);
+        const isTrimmed = trim.start > 0.005 || (track.duration > 0 && Math.abs(trim.end - track.duration) > 0.02);
+        const { viewStart, viewEnd, viewSpan, zoom } = getTrackViewWindow(track);
+        const maxPan = Math.max(0, (track.duration || 0) - viewSpan);
+        const isStartTarget = state.activeBoundaryTarget?.trackId === track.id && state.activeBoundaryTarget?.boundary === 'start';
+        const isEndTarget = state.activeBoundaryTarget?.trackId === track.id && state.activeBoundaryTarget?.boundary === 'end';
 
         return `
           <li draggable="${!state.isProcessing}" data-track-id="${escapeHtml(track.id)}" data-index="${idx}"
-            class="track-item group flex flex-col gap-2 px-4 py-3 transition ${
+            class="track-item group flex flex-col gap-2.5 px-4 py-3.5 transition ${
               isPlaying
                 ? 'bg-indigo-950/35'
                 : isSelected
@@ -1829,7 +2600,7 @@
                   <span>${formatBytes(track.size)}</span>
                   <span>•</span>
                   <span class="${isTrimmed ? 'text-indigo-300 font-semibold' : ''}">
-                    ${formatTime(trim.duration)}${isTrimmed ? ` (元 ${formatTime(track.duration)})` : ''}
+                    残す: ${formatTime(trim.start)}〜${formatTime(trim.end)} (${formatTime(trim.duration)})
                   </span>
                 </div>
               </div>
@@ -1853,50 +2624,87 @@
               </div>
             </div>
 
-            <!-- カット範囲指定バー -->
-            <div class="pl-9 flex flex-wrap items-center gap-2 text-[11px] font-mono">
-              <span class="text-zinc-400 flex items-center gap-1">
-                <i class="fa-solid fa-scissors text-indigo-400 text-[10px]"></i>
-                カット:
-              </span>
+            <!-- 波形＆カットハンドル領域 -->
+            <div class="pl-9 space-y-2">
+              <canvas data-track-id="${escapeHtml(track.id)}"
+                class="waveform-canvas w-full h-16 rounded-lg border border-studio-border/90 bg-zinc-950"
+                title="左右ハンドルをドラッグして開始/終了を指定、クリックで再生位置移動、ホイールでズーム"></canvas>
 
-              <label class="flex items-center gap-1 text-zinc-300">
-                <span>開始</span>
-                <input type="number" step="0.1" min="0"
-                  max="${track.duration > 0 ? Math.max(0, (track.duration - 0.1)).toFixed(2) : 9999}"
-                  value="${trim.start.toFixed(1)}"
-                  data-trim-field="start" data-id="${escapeHtml(track.id)}" ${state.isProcessing ? 'disabled' : ''}
-                  class="w-16 rounded bg-zinc-950 border border-zinc-700 px-1.5 py-0.5 text-right text-white focus:border-indigo-500 outline-none" />
-                <span class="text-zinc-500">s</span>
-              </label>
+              <!-- ズーム＆パン操作バー -->
+              <div class="flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono text-zinc-400">
+                <div class="flex items-center gap-1.5">
+                  <span class="font-sans text-zinc-400">拡大:</span>
+                  <select data-action="zoom-select" data-id="${escapeHtml(track.id)}" ${state.isProcessing ? 'disabled' : ''}
+                    class="rounded bg-zinc-950 border border-zinc-700 px-1.5 py-0.5 text-zinc-200 outline-none">
+                    ${ZOOM_LEVELS.map((z) => `<option value="${z}" ${zoom === z ? 'selected' : ''}>${z}x${z === 1 ? ' (全体)' : ''}</option>`).join('')}
+                  </select>
+                  <button type="button" data-action="reset-trim" data-id="${escapeHtml(track.id)}" ${state.isProcessing || !isTrimmed ? 'disabled' : ''}
+                    class="px-1.5 py-0.5 rounded bg-zinc-800/80 hover:bg-zinc-700 disabled:opacity-30 text-[10px] font-sans text-zinc-300 transition cursor-pointer">
+                    カット解除
+                  </button>
+                </div>
 
-              <button type="button" data-action="set-start-now" data-id="${escapeHtml(track.id)}" ${state.isProcessing ? 'disabled' : ''}
-                class="px-1.5 py-0.5 rounded bg-zinc-800 hover:bg-zinc-700 disabled:opacity-40 text-[10px] font-sans text-zinc-300 transition cursor-pointer"
-                title="現在の再生位置を開始秒に設定">
-                現在位置を開始
-              </button>
+                ${zoom > 1 ? `
+                  <div class="flex items-center gap-1.5 flex-1 max-w-xs">
+                    <span class="shrink-0">${formatTime(viewStart)}</span>
+                    <input type="range" min="0" max="${maxPan.toFixed(2)}" step="0.01"
+                      value="${viewStart.toFixed(2)}" data-action="pan-range" data-id="${escapeHtml(track.id)}"
+                      class="flex-1 h-1.5 accent-indigo-400 cursor-pointer" />
+                    <span class="shrink-0">${formatTime(viewEnd)}</span>
+                  </div>
+                ` : ''}
+              </div>
 
-              <label class="flex items-center gap-1 text-zinc-300">
-                <span>終了</span>
-                <input type="number" step="0.1" min="0.1"
-                  max="${track.duration > 0 ? track.duration.toFixed(2) : 9999}"
-                  value="${trim.end.toFixed(1)}"
-                  data-trim-field="end" data-id="${escapeHtml(track.id)}" ${state.isProcessing ? 'disabled' : ''}
-                  class="w-16 rounded bg-zinc-950 border border-zinc-700 px-1.5 py-0.5 text-right text-white focus:border-indigo-500 outline-none" />
-                <span class="text-zinc-500">s</span>
-              </label>
+              <!-- 開始・終了の 0.01s 微調整＆境界前後試聴 -->
+              <div class="grid grid-cols-1 xl:grid-cols-2 gap-2 text-[11px] font-mono">
+                <!-- 開始側 -->
+                <div class="flex flex-wrap items-center gap-1 rounded-lg px-2 py-1 border ${
+                  isStartTarget
+                    ? 'bg-indigo-950/35 border-indigo-500/60'
+                    : 'bg-zinc-950/70 border-zinc-800/90'
+                }">
+                  <span class="text-indigo-300 font-semibold shrink-0">開始</span>
+                  <button type="button" data-action="nudge-start-minus" data-id="${escapeHtml(track.id)}" ${state.isProcessing ? 'disabled' : ''}
+                    class="px-1 py-0.5 rounded bg-zinc-800 hover:bg-zinc-700 disabled:opacity-40 text-zinc-200 text-[10px] cursor-pointer" title="-0.01秒">-0.01</button>
+                  <input type="number" step="0.01" min="0"
+                    max="${track.duration > 0 ? Math.max(0, (track.duration - 0.05)).toFixed(2) : 9999}"
+                    value="${trim.start.toFixed(2)}"
+                    data-trim-field="start" data-id="${escapeHtml(track.id)}" ${state.isProcessing ? 'disabled' : ''}
+                    class="w-16 rounded bg-zinc-900 border border-zinc-700 px-1 py-0.5 text-right text-white focus:border-indigo-500 outline-none" />
+                  <button type="button" data-action="nudge-start-plus" data-id="${escapeHtml(track.id)}" ${state.isProcessing ? 'disabled' : ''}
+                    class="px-1 py-0.5 rounded bg-zinc-800 hover:bg-zinc-700 disabled:opacity-40 text-zinc-200 text-[10px] cursor-pointer" title="+0.01秒">+0.01</button>
+                  <button type="button" data-action="set-start-now" data-id="${escapeHtml(track.id)}" ${state.isProcessing ? 'disabled' : ''}
+                    class="px-1.5 py-0.5 rounded bg-zinc-800 hover:bg-zinc-700 disabled:opacity-40 text-[10px] font-sans text-zinc-300 cursor-pointer" title="現在位置を開始に設定">現在</button>
+                  <button type="button" data-action="check-start-boundary" data-id="${escapeHtml(track.id)}" ${state.isProcessing ? 'disabled' : ''}
+                    class="px-1.5 py-0.5 rounded bg-indigo-950/80 hover:bg-indigo-900 border border-indigo-700/50 disabled:opacity-40 text-[10px] font-sans text-indigo-200 cursor-pointer" title="開始位置の前後（-0.5s〜+0.5s）を試聴">
+                    <i class="fa-solid fa-ear-listen mr-0.5"></i>前後試聴
+                  </button>
+                </div>
 
-              <button type="button" data-action="set-end-now" data-id="${escapeHtml(track.id)}" ${state.isProcessing ? 'disabled' : ''}
-                class="px-1.5 py-0.5 rounded bg-zinc-800 hover:bg-zinc-700 disabled:opacity-40 text-[10px] font-sans text-zinc-300 transition cursor-pointer"
-                title="現在の再生位置を終了秒に設定">
-                現在位置を終了
-              </button>
-
-              <button type="button" data-action="reset-trim" data-id="${escapeHtml(track.id)}" ${state.isProcessing || !isTrimmed ? 'disabled' : ''}
-                class="ml-auto px-1.5 py-0.5 rounded bg-zinc-800/70 hover:bg-zinc-700 disabled:opacity-30 text-[10px] font-sans text-zinc-400 hover:text-zinc-200 transition cursor-pointer"
-                title="カット範囲を解除">
-                解除
-              </button>
+                <!-- 終了側 -->
+                <div class="flex flex-wrap items-center gap-1 rounded-lg px-2 py-1 border ${
+                  isEndTarget
+                    ? 'bg-cyan-950/30 border-cyan-500/60'
+                    : 'bg-zinc-950/70 border-zinc-800/90'
+                }">
+                  <span class="text-cyan-300 font-semibold shrink-0">終了</span>
+                  <button type="button" data-action="nudge-end-minus" data-id="${escapeHtml(track.id)}" ${state.isProcessing ? 'disabled' : ''}
+                    class="px-1 py-0.5 rounded bg-zinc-800 hover:bg-zinc-700 disabled:opacity-40 text-zinc-200 text-[10px] cursor-pointer" title="-0.01秒">-0.01</button>
+                  <input type="number" step="0.01" min="0.05"
+                    max="${track.duration > 0 ? track.duration.toFixed(2) : 9999}"
+                    value="${trim.end.toFixed(2)}"
+                    data-trim-field="end" data-id="${escapeHtml(track.id)}" ${state.isProcessing ? 'disabled' : ''}
+                    class="w-16 rounded bg-zinc-900 border border-zinc-700 px-1 py-0.5 text-right text-white focus:border-cyan-500 outline-none" />
+                  <button type="button" data-action="nudge-end-plus" data-id="${escapeHtml(track.id)}" ${state.isProcessing ? 'disabled' : ''}
+                    class="px-1 py-0.5 rounded bg-zinc-800 hover:bg-zinc-700 disabled:opacity-40 text-zinc-200 text-[10px] cursor-pointer" title="+0.01秒">+0.01</button>
+                  <button type="button" data-action="set-end-now" data-id="${escapeHtml(track.id)}" ${state.isProcessing ? 'disabled' : ''}
+                    class="px-1.5 py-0.5 rounded bg-zinc-800 hover:bg-zinc-700 disabled:opacity-40 text-[10px] font-sans text-zinc-300 cursor-pointer" title="現在位置を終了に設定">現在</button>
+                  <button type="button" data-action="check-end-boundary" data-id="${escapeHtml(track.id)}" ${state.isProcessing ? 'disabled' : ''}
+                    class="px-1.5 py-0.5 rounded bg-cyan-950/80 hover:bg-cyan-900 border border-cyan-700/50 disabled:opacity-40 text-[10px] font-sans text-cyan-200 cursor-pointer" title="終了位置の前後（-0.5s〜+0.5s）を試聴">
+                    <i class="fa-solid fa-ear-listen mr-0.5"></i>前後試聴
+                  </button>
+                </div>
+              </div>
             </div>
           </li>
         `;
@@ -1904,7 +2712,7 @@
 
       el.trackList.querySelectorAll('.track-item').forEach((item) => {
         item.addEventListener('click', (e) => {
-          if (e.target.closest('button, input')) return;
+          if (e.target.closest('button, input, select, canvas')) return;
           state.selectedTrackId = item.dataset.trackId;
           el.silenceTargetTrack.value = state.selectedTrackId;
           renderTrackList();
@@ -1949,7 +2757,51 @@
         });
       });
 
+      el.trackList.querySelectorAll('canvas.waveform-canvas').forEach((canvas) => {
+        const trackId = canvas.dataset.trackId;
+        const track = state.tracks.find((t) => t.id === trackId);
+        if (!track) return;
+        const trim = getTrackTrimRange(track);
+        const playhead = (state.playingTrackId === trackId && !audioPlayer.paused)
+          ? (audioPlayer.currentTime || 0)
+          : null;
+        renderZoomedWaveformCanvas(canvas, track, trim, playhead);
+        attachWaveformInteraction(canvas, trackId);
+      });
+
+      el.trackList.querySelectorAll('select[data-action="zoom-select"]').forEach((sel) => {
+        sel.addEventListener('change', (e) => {
+          e.stopPropagation();
+          setTrackZoom(sel.dataset.id, parseInt(sel.value, 10) || 1);
+        });
+      });
+
+      el.trackList.querySelectorAll('input[data-action="pan-range"]').forEach((pan) => {
+        pan.addEventListener('pointerdown', (e) => {
+          e.stopPropagation();
+          state.isManualPanning = true;
+        });
+        pan.addEventListener('input', (e) => {
+          e.stopPropagation();
+          const track = state.tracks.find((t) => t.id === pan.dataset.id);
+          if (!track) return;
+          const { viewSpan } = getTrackViewWindow(track);
+          const maxPan = Math.max(0, (track.duration || 0) - viewSpan);
+          track.viewStartSec = Math.max(0, Math.min(maxPan, roundCentisecond(parseFloat(pan.value) || 0)));
+          refreshTrackRowCanvasAndPan(track.id);
+        });
+        const releasePan = () => {
+          state.isManualPanning = false;
+        };
+        pan.addEventListener('pointerup', releasePan);
+        pan.addEventListener('pointercancel', releasePan);
+        pan.addEventListener('change', releasePan);
+      });
+
       el.trackList.querySelectorAll('input[data-trim-field]').forEach((input) => {
+        input.addEventListener('focus', () => {
+          setActiveBoundaryTarget(input.dataset.id, input.dataset.trimField === 'end' ? 'end' : 'start');
+        });
         input.addEventListener('change', (e) => {
           e.stopPropagation();
           const trackId = input.dataset.id;
@@ -1962,6 +2814,7 @@
             renderTrackList();
             return;
           }
+          setActiveBoundaryTarget(trackId, field === 'end' ? 'end' : 'start');
           if (field === 'start') {
             updateTrackTrim(trackId, val, currentTrim.end);
           } else {
@@ -1973,14 +2826,16 @@
       el.trackList.querySelectorAll('button[data-action]').forEach((btn) => {
         btn.addEventListener('click', (e) => {
           e.stopPropagation();
+          btn.blur();
           const id = btn.dataset.id;
           const action = btn.dataset.action;
           const idx = state.tracks.findIndex((t) => t.id === id);
           const track = state.tracks[idx];
+
           if (action === 'play') {
-            if (state.playingTrackId === id && !audioPlayer.paused) {
+            if (state.playingTrackId === id && !state.boundaryCheck && !audioPlayer.paused) {
               audioPlayer.pause();
-            } else if (state.playingTrackId === id && audioPlayer.paused) {
+            } else if (state.playingTrackId === id && !state.boundaryCheck && audioPlayer.paused) {
               audioPlayer.play().catch(() => {});
             } else {
               playSingleTrack(id, false, 0, true);
@@ -1991,25 +2846,131 @@
             moveTrack(idx, idx + 1);
           } else if (action === 'remove') {
             removeTrack(id);
+          } else if (action === 'nudge-start-minus') {
+            nudgeTrimBoundary(id, 'start', -0.01);
+          } else if (action === 'nudge-start-plus') {
+            nudgeTrimBoundary(id, 'start', 0.01);
+          } else if (action === 'nudge-end-minus') {
+            nudgeTrimBoundary(id, 'end', -0.01);
+          } else if (action === 'nudge-end-plus') {
+            nudgeTrimBoundary(id, 'end', 0.01);
           } else if (action === 'set-start-now' && track) {
+            setActiveBoundaryTarget(id, 'start');
             const trim = getTrackTrimRange(track);
             const nowSec = state.playingTrackId === id
               ? (audioPlayer.currentTime || 0)
               : (trim.start + (parseFloat(el.playerSeekBar.value) || 0));
             updateTrackTrim(id, nowSec, trim.end);
           } else if (action === 'set-end-now' && track) {
+            setActiveBoundaryTarget(id, 'end');
             const trim = getTrackTrimRange(track);
             const nowSec = state.playingTrackId === id
               ? (audioPlayer.currentTime || trim.end)
               : (trim.start + (parseFloat(el.playerSeekBar.value) || trim.end));
             updateTrackTrim(id, trim.start, nowSec);
+          } else if (action === 'check-start-boundary') {
+            previewBoundaryWindow(id, 'start', { beforeSec: 0.5, afterSec: 0.5 });
+          } else if (action === 'check-end-boundary') {
+            previewBoundaryWindow(id, 'end', { beforeSec: 0.5, afterSec: 0.5 });
           } else if (action === 'reset-trim' && track) {
-            const fullEnd = track.duration > 0 ? track.duration : trim.end;
+            const fullEnd = track.duration > 0 ? roundCentisecond(track.duration) : trim.end;
             updateTrackTrim(id, 0, fullEnd);
           }
         });
       });
     }
+
+    // キーボードショートカット（Space: 再生/一時停止, ←/→: 0.01s微調整, Shift+←/→: 0.10s移動）
+    function getKeyboardTargetTrack() {
+      if (state.activeBoundaryTarget?.trackId) {
+        const found = state.tracks.find((t) => t.id === state.activeBoundaryTarget.trackId);
+        if (found) return found;
+      }
+      if (state.playingTrackId) {
+        const playing = state.tracks.find((t) => t.id === state.playingTrackId);
+        if (playing) return playing;
+      }
+      if (state.selectedTrackId) {
+        const selected = state.tracks.find((t) => t.id === state.selectedTrackId);
+        if (selected) return selected;
+      }
+      return state.tracks[0] || null;
+    }
+
+    async function togglePlayPauseByShortcut() {
+      if (state.isProcessing) return;
+
+      if (state.isPlayingResult && state.resultUrl) {
+        if (!audioPlayer.paused) {
+          audioPlayer.pause();
+        } else {
+          await playResultAudio(null, true);
+        }
+        return;
+      }
+
+      if (state.isPreviewQueue && state.isInGapPause) {
+        const { segments } = getQueueTimelineSegments();
+        const gapSeg = segments.find((s) => s.type === 'gap' && s.nextTrackIndex === state.previewQueueIndex + 1);
+        if (gapSeg) {
+          enterGapSegment(gapSeg, true);
+        }
+        return;
+      }
+
+      if (state.playingTrackId) {
+        if (!audioPlayer.paused) {
+          audioPlayer.pause();
+        } else {
+          try { await audioPlayer.play(); } catch (_) {}
+        }
+        return;
+      }
+
+      if (state.tracks.length > 0) {
+        const target = getKeyboardTargetTrack();
+        if (target) {
+          await playSingleTrack(target.id, false, 0, true);
+        }
+      } else if (state.resultUrl) {
+        await playResultAudio(null, true);
+      }
+    }
+
+    function isEditableKeyboardTarget(target) {
+      if (!target || !(target instanceof Element)) return false;
+      const tag = target.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
+      if (target.isContentEditable) return true;
+      return false;
+    }
+
+    window.addEventListener('keydown', async (e) => {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      if (isEditableKeyboardTarget(e.target)) return;
+
+      if (e.code === 'Space') {
+        e.preventDefault();
+        await togglePlayPauseByShortcut();
+        return;
+      }
+
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+        if (state.isProcessing || state.tracks.length === 0) return;
+        const track = getKeyboardTargetTrack();
+        if (!track) return;
+
+        e.preventDefault();
+        const boundary = state.activeBoundaryTarget?.trackId === track.id
+          ? state.activeBoundaryTarget.boundary
+          : (e.shiftKey ? 'end' : 'start');
+
+        const stepSec = e.shiftKey ? 0.10 : 0.01;
+        const deltaSec = e.key === 'ArrowLeft' ? -stepSec : stepSec;
+        state.selectedTrackId = track.id;
+        nudgeTrimBoundary(track.id, boundary, deltaSec);
+      }
+    });
 
     // 無音検出・余白適用・ZIP出力
     async function detectSegmentsBySilence(file, {
@@ -2210,14 +3171,18 @@
         ext: track.ext,
         size: track.size,
         duration: track.duration,
-        trimStart: Math.round(seg.start * 100) / 100,
-        trimEnd: Math.round(seg.end * 100) / 100,
+        trimStart: roundCentisecond(seg.start),
+        trimEnd: roundCentisecond(seg.end),
+        zoomLevel: 1,
+        viewStartSec: 0,
+        peaks: track.peaks || [],
         objectUrl: track.objectUrl,
       }));
 
       state.tracks.push(...added);
       renderTrackList();
       updateSummaryAndButtons();
+      renderPlayerWaveform();
     }
 
     function crc32Uint8Array(bytes) {
@@ -2715,6 +3680,7 @@
         state.resultUrl = resultUrl;
         state.resultFilename = outputFilename;
         state.resultDuration = await probeMediaDuration(resultUrl);
+        state.resultPeaks = await extractWaveformPeaks(blob, state.resultDuration);
 
         updateEncodeProgressUI(1);
         el.progressStatusText.innerHTML = '<i class="fa-solid fa-check text-emerald-400"></i><span class="text-emerald-300">完了</span>';
@@ -2725,6 +3691,7 @@
         el.resultPanel.classList.remove('hidden');
         el.logPanel.classList.remove('hidden');
         updateSeekBarFromPlayer();
+        renderPlayerWaveform();
 
         for (const name of writtenInputNames) {
           try { await ffmpeg.deleteFile(name); } catch (_) {}
@@ -2931,6 +3898,11 @@
       el.localGuidePanel.classList.add('hidden');
     });
 
+    window.addEventListener('resize', () => {
+      renderPlayerWaveform();
+      state.tracks.forEach((tr) => refreshTrackRowCanvasAndPan(tr.id));
+    });
+
     window.addEventListener('beforeunload', () => {
       const urls = new Set(state.tracks.map((t) => t.objectUrl));
       for (const u of urls) {
@@ -2944,9 +3916,11 @@
     syncPaddingInputs('number');
     syncCodecUI();
     syncTargetTrackSelect();
+    updateShortcutTargetIndicator();
     renderTrackList();
     updateSummaryAndButtons();
     updateSeekBarFromPlayer();
+    renderPlayerWaveform();
   </script>
 </body>
 </html>
