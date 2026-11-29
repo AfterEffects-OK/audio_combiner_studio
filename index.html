@@ -89,7 +89,7 @@
               CLIENT-SIDE FFMPEG
             </span>
           </div>
-          <p class="text-xs text-zinc-400 truncate">全コーデック対応・ブラウザ＆ローカル完結型 音声結合・変換ワークステーション</p>
+          <p class="text-xs text-zinc-400 truncate">全コーデック対応・ブラウザ＆ローカル完結型 音声結合・カット・無音分割ワークステーション</p>
         </div>
       </div>
 
@@ -98,7 +98,7 @@
           <span id="ffmpeg-status-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
           <span id="ffmpeg-status-text">FFmpeg 待機中</span>
         </div>
-        <button id="btn-toggle-guide" type="button" class="px-3 py-1.5 rounded-lg bg-zinc-800/80 hover:bg-zinc-700/80 border border-studio-border text-xs font-medium text-zinc-200 transition flex items-center gap-1.5">
+        <button id="btn-toggle-guide" type="button" class="px-3 py-1.5 rounded-lg bg-zinc-800/80 hover:bg-zinc-700/80 border border-studio-border text-xs font-medium text-zinc-200 transition flex items-center gap-1.5 cursor-pointer">
           <i class="fa-solid fa-circle-info text-indigo-400"></i>
           <span class="hidden md:inline">ローカル実行ガイド</span>
         </button>
@@ -114,12 +114,12 @@
           <i class="fa-solid fa-shield-halved"></i>
           ローカル環境・オフライン環境での動作について
         </span>
-        <button id="btn-close-guide" type="button" class="text-zinc-400 hover:text-white">
+        <button id="btn-close-guide" type="button" class="text-zinc-400 hover:text-white cursor-pointer">
           <i class="fa-solid fa-xmark"></i>
         </button>
       </div>
       <p class="leading-relaxed text-zinc-300">
-        本ツールは <code class="px-1 py-0.5 rounded bg-zinc-900 text-indigo-300 font-mono">@ffmpeg/ffmpeg</code>（WebAssembly）を使用し、音声ファイルを外部サーバーへ送信せずお使いの端末内だけで結合・エンコードします。
+        本ツールは <code class="px-1 py-0.5 rounded bg-zinc-900 text-indigo-300 font-mono">@ffmpeg/ffmpeg</code>（WebAssembly）を使用し、音声ファイルを外部サーバーへ送信せずお使いの端末内だけで結合・カット・エンコードします。
         <code class="file://</code> で直接開いた場合やオフライン環境で CDN にアクセスできない場合は、ローカルHTTPサーバー（例: <code class="px-1 py-0.5 rounded bg-zinc-900 text-emerald-300 font-mono">npx serve</code> や <code class="px-1 py-0.5 rounded bg-zinc-900 text-emerald-300 font-mono">python -m http.server</code>）経由で開くか、ESM版のコアファイル（<code class="font-mono">ffmpeg-core.js</code> / <code class="font-mono">ffmpeg-core.wasm</code>）を同一フォルダの <code class="font-mono">./core/</code> に配置してください。
       </p>
     </div>
@@ -128,7 +128,7 @@
   <!-- メインワークスペース -->
   <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
 
-    <!-- 左カラム：ファイル投入＆結合キュー（7/12） -->
+    <!-- 左カラム：ファイル投入・結合キュー・無音自動分割（7/12） -->
     <section class="lg:col-span-7 flex flex-col gap-5">
 
       <!-- ドロップゾーン -->
@@ -166,23 +166,23 @@
 
           <div class="flex items-center gap-1.5 sm:gap-2">
             <button id="btn-preview-queue" type="button" disabled
-              class="px-2.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 disabled:opacity-40 disabled:pointer-events-none border border-zinc-700 text-xs font-medium text-zinc-200 transition flex items-center gap-1.5"
-              title="設定した無音間隔も含めて順番に試聴">
+              class="px-2.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 disabled:opacity-40 disabled:pointer-events-none border border-zinc-700 text-xs font-medium text-zinc-200 transition flex items-center gap-1.5 cursor-pointer"
+              title="カット範囲と無音間隔を含めて順番に試聴">
               <i id="icon-preview-queue" class="fa-solid fa-play text-emerald-400"></i>
               <span id="label-preview-queue">結合前プレビュー</span>
             </button>
             <button id="btn-add-more" type="button"
-              class="px-2.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-xs font-medium text-zinc-200 transition flex items-center gap-1.5">
+              class="px-2.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-xs font-medium text-zinc-200 transition flex items-center gap-1.5 cursor-pointer">
               <i class="fa-solid fa-plus text-indigo-400"></i>
               <span>追加</span>
             </button>
             <button id="btn-reverse-order" type="button" disabled
-              class="px-2.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 disabled:opacity-40 disabled:pointer-events-none border border-zinc-700 text-xs font-medium text-zinc-200 transition flex items-center gap-1"
+              class="px-2.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 disabled:opacity-40 disabled:pointer-events-none border border-zinc-700 text-xs font-medium text-zinc-200 transition flex items-center gap-1 cursor-pointer"
               title="並び順を反転">
               <i class="fa-solid fa-arrow-down-up-across-line text-zinc-300"></i>
             </button>
             <button id="btn-clear-all" type="button" disabled
-              class="px-2.5 py-1.5 rounded-lg bg-rose-950/50 hover:bg-rose-900/60 disabled:opacity-40 disabled:pointer-events-none border border-rose-800/50 text-xs font-medium text-rose-300 transition flex items-center gap-1">
+              class="px-2.5 py-1.5 rounded-lg bg-rose-950/50 hover:bg-rose-900/60 disabled:opacity-40 disabled:pointer-events-none border border-rose-800/50 text-xs font-medium text-rose-300 transition flex items-center gap-1 cursor-pointer">
               <i class="fa-solid fa-trash-can"></i>
               <span class="hidden sm:inline">全削除</span>
             </button>
@@ -195,7 +195,7 @@
             <i class="fa-solid fa-music text-lg"></i>
           </div>
           <p class="text-sm font-medium text-zinc-300">まだトラックが追加されていません</p>
-          <p class="text-xs text-zinc-500 mt-1">上のエリアから音声・動画ファイルを追加すると、ドラッグや上下ボタンで結合順を自由に並べ替えられます。</p>
+          <p class="text-xs text-zinc-500 mt-1">上のエリアから音声・動画ファイルを追加すると、カット指定やドラッグ並べ替えができます。</p>
         </div>
 
         <!-- トラック一覧 -->
@@ -244,6 +244,128 @@
           <span id="player-seek-duration" class="text-[11px] font-mono text-zinc-400 w-14 text-right shrink-0">00:00.0</span>
         </div>
       </div>
+
+      <!-- 無音自動分割・余白設定・ZIP一括出力パネル -->
+      <div id="silence-split-panel" class="bg-studio-panel border border-studio-border rounded-2xl p-4 sm:p-5 space-y-4 shadow-xl shadow-black/25">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-studio-border pb-3">
+          <h2 class="text-sm font-bold text-white flex items-center gap-2">
+            <i class="fa-solid fa-scissors text-indigo-400"></i>
+            無音区間で自動分割（ZIP 一括出力）
+          </h2>
+          <button id="btn-reset-padding" type="button"
+            class="text-xs text-zinc-400 hover:text-indigo-300 transition flex items-center gap-1 cursor-pointer">
+            <i class="fa-solid fa-rotate-left"></i>
+            <span>余白・検出条件を初期値に</span>
+          </button>
+        </div>
+
+        <!-- 対象トラック選択 -->
+        <div class="space-y-1.5">
+          <label for="silence-target-track" class="block text-xs font-semibold text-zinc-300">
+            分割対象トラック
+          </label>
+          <select id="silence-target-track" disabled
+            class="w-full rounded-xl bg-studio-card border border-studio-border focus:border-indigo-500 px-3 py-2 text-xs sm:text-sm text-white outline-none transition disabled:opacity-50">
+            <option value="">先にトラックを追加してください</option>
+          </select>
+        </div>
+
+        <!-- 語頭余白・語尾余白の数値指定 -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <!-- 語頭余白 -->
+          <div class="rounded-xl bg-studio-card border border-studio-border p-3 space-y-2">
+            <div class="flex items-center justify-between">
+              <label for="pad-pre-number" class="text-xs font-semibold text-zinc-200">
+                語頭余白（開始前）
+              </label>
+              <span id="pad-pre-badge" class="text-[11px] font-mono text-indigo-300">0.15 秒</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <input id="pad-pre-range" type="range" min="0" max="2" step="0.05" value="0.15"
+                aria-label="語頭余白スライダー"
+                class="flex-1 accent-indigo-500 cursor-pointer" />
+              <input id="pad-pre-number" type="number" min="0" max="10" step="0.05" value="0.15"
+                aria-label="語頭余白秒数"
+                class="w-20 rounded-lg bg-zinc-950 border border-studio-border focus:border-indigo-500 px-2 py-1 text-xs font-mono text-right text-white outline-none" />
+              <span class="text-[11px] font-mono text-zinc-400">sec</span>
+            </div>
+            <p class="text-[11px] text-zinc-500">発話の立ち上がり・子音が切れないよう開始を早めます。</p>
+          </div>
+
+          <!-- 語尾余白 -->
+          <div class="rounded-xl bg-studio-card border border-studio-border p-3 space-y-2">
+            <div class="flex items-center justify-between">
+              <label for="pad-post-number" class="text-xs font-semibold text-zinc-200">
+                語尾余白（終了後）
+              </label>
+              <span id="pad-post-badge" class="text-[11px] font-mono text-indigo-300">0.25 秒</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <input id="pad-post-range" type="range" min="0" max="2" step="0.05" value="0.25"
+                aria-label="語尾余白スライダー"
+                class="flex-1 accent-indigo-500 cursor-pointer" />
+              <input id="pad-post-number" type="number" min="0" max="10" step="0.05" value="0.25"
+                aria-label="語尾余白秒数"
+                class="w-20 rounded-lg bg-zinc-950 border border-studio-border focus:border-indigo-500 px-2 py-1 text-xs font-mono text-right text-white outline-none" />
+              <span class="text-[11px] font-mono text-zinc-400">sec</span>
+            </div>
+            <p class="text-[11px] text-zinc-500">語尾の余韻や息継ぎを残すため終了を遅らせます。</p>
+          </div>
+        </div>
+
+        <!-- 無音検出条件 -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="space-y-1">
+            <label for="silence-threshold-db" class="block text-[11px] font-semibold text-zinc-300">
+              無音しきい値 (dB)
+            </label>
+            <input id="silence-threshold-db" type="number" min="-80" max="-5" step="1" value="-40"
+              class="w-full rounded-lg bg-studio-card border border-studio-border focus:border-indigo-500 px-2.5 py-1.5 text-xs font-mono text-right text-white outline-none" />
+          </div>
+
+          <div class="space-y-1">
+            <label for="silence-min-sec" class="block text-[11px] font-semibold text-zinc-300">
+              最小無音長 (秒)
+            </label>
+            <input id="silence-min-sec" type="number" min="0.1" max="10" step="0.05" value="0.50"
+              class="w-full rounded-lg bg-studio-card border border-studio-border focus:border-indigo-500 px-2.5 py-1.5 text-xs font-mono text-right text-white outline-none" />
+          </div>
+
+          <div class="space-y-1">
+            <label for="pad-merge-gap" class="block text-[11px] font-semibold text-zinc-300">
+              近接マージ許容 (秒)
+            </label>
+            <input id="pad-merge-gap" type="number" min="0" max="2" step="0.01" value="0.05"
+              class="w-full rounded-lg bg-studio-card border border-studio-border focus:border-indigo-500 px-2.5 py-1.5 text-xs font-mono text-right text-white outline-none" />
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2.5 pt-1">
+          <button id="btn-run-silence-detect" type="button" disabled
+            class="px-3.5 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 disabled:opacity-40 disabled:pointer-events-none border border-zinc-700 text-xs font-semibold text-zinc-100 transition flex items-center gap-2 cursor-pointer">
+            <i class="fa-solid fa-wave-square text-indigo-400"></i>
+            <span>余白付きで区間を検出</span>
+          </button>
+
+          <button id="btn-export-split-zip" type="button" disabled
+            class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:bg-zinc-800 disabled:text-zinc-500 text-xs font-bold text-white transition flex items-center gap-2 cursor-pointer disabled:cursor-not-allowed">
+            <i class="fa-solid fa-file-zipper"></i>
+            <span id="btn-export-split-zip-label">検出区間を ZIP で一括保存</span>
+          </button>
+        </div>
+
+        <!-- 検出区間プレビューリスト -->
+        <div id="detected-segments-box" class="hidden rounded-xl bg-zinc-950/80 border border-studio-border p-3 space-y-2">
+          <div class="flex items-center justify-between text-xs">
+            <span id="detected-segments-summary" class="font-semibold text-indigo-300">0 区間を検出</span>
+            <button id="btn-add-segments-to-queue" type="button"
+              class="text-[11px] text-indigo-300 hover:text-indigo-200 underline underline-offset-2 cursor-pointer">
+              結合キューにも追加
+            </button>
+          </div>
+          <ul id="detected-segments-list" class="divide-y divide-zinc-800/80 max-h-48 overflow-y-auto text-xs font-mono"></ul>
+        </div>
+      </div>
     </section>
 
     <!-- 右カラム：出力コーデック・エンコード設定＆実行（5/12） -->
@@ -255,7 +377,7 @@
             <i class="fa-solid fa-sliders text-indigo-400"></i>
             出力コーデック・音声設定
           </h2>
-          <button id="btn-reset-settings" type="button" class="text-xs text-zinc-400 hover:text-indigo-300 transition flex items-center gap-1">
+          <button id="btn-reset-settings" type="button" class="text-xs text-zinc-400 hover:text-indigo-300 transition flex items-center gap-1 cursor-pointer">
             <i class="fa-solid fa-rotate-left"></i>
             <span>初期値に戻す</span>
           </button>
@@ -498,6 +620,14 @@
       'wma', 'ac3', 'amr', 'mka', 'mp4', 'm4v', 'mov', 'webm', 'mkv', 'avi', 'flv', '3gp'
     ]);
 
+    const DEFAULT_SILENCE_CONFIG = {
+      prePadSec: 0.15,
+      postPadSec: 0.25,
+      mergeGapSec: 0.05,
+      thresholdDb: -40,
+      minSilenceSec: 0.5,
+    };
+
     const STORAGE_KEY = 'audio_combiner_studio_settings_v1';
 
     const state = {
@@ -521,6 +651,8 @@
       isCancelling: false,
       encodeStartTime: null,
       draggedIndex: null,
+      detectedSourceTrackId: null,
+      detectedSegments: [],
     };
 
     const el = {
@@ -577,6 +709,24 @@
       playerSeekBar: document.getElementById('player-seek-bar'),
       playerSeekCurrent: document.getElementById('player-seek-current'),
       playerSeekDuration: document.getElementById('player-seek-duration'),
+      silenceTargetTrack: document.getElementById('silence-target-track'),
+      padPreRange: document.getElementById('pad-pre-range'),
+      padPreNumber: document.getElementById('pad-pre-number'),
+      padPreBadge: document.getElementById('pad-pre-badge'),
+      padPostRange: document.getElementById('pad-post-range'),
+      padPostNumber: document.getElementById('pad-post-number'),
+      padPostBadge: document.getElementById('pad-post-badge'),
+      silenceThresholdDb: document.getElementById('silence-threshold-db'),
+      silenceMinSec: document.getElementById('silence-min-sec'),
+      padMergeGap: document.getElementById('pad-merge-gap'),
+      btnResetPadding: document.getElementById('btn-reset-padding'),
+      btnRunSilenceDetect: document.getElementById('btn-run-silence-detect'),
+      btnExportSplitZip: document.getElementById('btn-export-split-zip'),
+      btnExportSplitZipLabel: document.getElementById('btn-export-split-zip-label'),
+      detectedSegmentsBox: document.getElementById('detected-segments-box'),
+      detectedSegmentsSummary: document.getElementById('detected-segments-summary'),
+      detectedSegmentsList: document.getElementById('detected-segments-list'),
+      btnAddSegmentsToQueue: document.getElementById('btn-add-segments-to-queue'),
     };
 
     const audioPlayer = new Audio();
@@ -669,6 +819,31 @@
       return `${base}.${ext}`;
     }
 
+    function clampNum(value, min, max, fallback = 0, decimals = 2) {
+      const num = parseFloat(value);
+      if (!Number.isFinite(num)) return fallback;
+      const clamped = Math.max(min, Math.min(max, num));
+      const factor = Math.pow(10, decimals);
+      return Math.round(clamped * factor) / factor;
+    }
+
+    function getTrackTrimRange(track) {
+      const fullDur = Number.isFinite(track.duration) && track.duration > 0 ? track.duration : 0;
+      const rawStart = Number.isFinite(track.trimStart) ? Math.max(0, track.trimStart) : 0;
+      const rawEnd = Number.isFinite(track.trimEnd) && track.trimEnd > 0
+        ? track.trimEnd
+        : fullDur;
+
+      const start = fullDur > 0 ? Math.min(rawStart, Math.max(0, fullDur - 0.1)) : rawStart;
+      const end = fullDur > 0 ? Math.max(start + 0.1, Math.min(rawEnd, fullDur)) : Math.max(start, rawEnd);
+
+      return {
+        start: Math.round(start * 100) / 100,
+        end: Math.round(end * 100) / 100,
+        duration: Math.max(0, end - start),
+      };
+    }
+
     function setFFmpegBadge(status, text) {
       el.ffmpegStatusText.textContent = text;
       el.ffmpegStatusDot.className = 'w-2 h-2 rounded-full';
@@ -709,9 +884,39 @@
       };
     }
 
+    function getSilenceAndPaddingOptions() {
+      return {
+        prePadSec: clampNum(el.padPreNumber.value, 0, 10, DEFAULT_SILENCE_CONFIG.prePadSec, 2),
+        postPadSec: clampNum(el.padPostNumber.value, 0, 10, DEFAULT_SILENCE_CONFIG.postPadSec, 2),
+        mergeGapSec: clampNum(el.padMergeGap.value, 0, 2, DEFAULT_SILENCE_CONFIG.mergeGapSec, 2),
+        minSilenceSec: clampNum(el.silenceMinSec.value, 0.1, 10, DEFAULT_SILENCE_CONFIG.minSilenceSec, 2),
+        thresholdDb: Math.round(clampNum(el.silenceThresholdDb.value, -80, -5, DEFAULT_SILENCE_CONFIG.thresholdDb, 0)),
+      };
+    }
+
+    function syncPaddingInputs(source = 'number') {
+      const opts = getSilenceAndPaddingOptions();
+      if (source === 'range') {
+        el.padPreNumber.value = opts.prePadSec.toFixed(2);
+        el.padPostNumber.value = opts.postPadSec.toFixed(2);
+      } else {
+        el.padPreRange.value = String(Math.min(2, opts.prePadSec));
+        el.padPostRange.value = String(Math.min(2, opts.postPadSec));
+      }
+      el.padPreBadge.textContent = `${opts.prePadSec.toFixed(2)} 秒`;
+      el.padPostBadge.textContent = `${opts.postPadSec.toFixed(2)} 秒`;
+      el.silenceThresholdDb.value = String(opts.thresholdDb);
+      el.silenceMinSec.value = opts.minSilenceSec.toFixed(2);
+      el.padMergeGap.value = opts.mergeGapSec.toFixed(2);
+      return opts;
+    }
+
     function saveSettings() {
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(getSettings()));
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          ...getSettings(),
+          silence: getSilenceAndPaddingOptions(),
+        }));
       } catch (_) {}
     }
 
@@ -731,6 +936,13 @@
         }
         if (typeof data.filename === 'string' && data.filename.trim()) {
           el.settingFilename.value = data.filename.trim();
+        }
+        if (data.silence && typeof data.silence === 'object') {
+          if (typeof data.silence.prePadSec === 'number') el.padPreNumber.value = String(data.silence.prePadSec);
+          if (typeof data.silence.postPadSec === 'number') el.padPostNumber.value = String(data.silence.postPadSec);
+          if (typeof data.silence.mergeGapSec === 'number') el.padMergeGap.value = String(data.silence.mergeGapSec);
+          if (typeof data.silence.minSilenceSec === 'number') el.silenceMinSec.value = String(data.silence.minSilenceSec);
+          if (typeof data.silence.thresholdDb === 'number') el.silenceThresholdDb.value = String(data.silence.thresholdDb);
         }
       } catch (_) {}
     }
@@ -758,8 +970,30 @@
       }
     }
 
+    function syncTargetTrackSelect() {
+      const prevVal = el.silenceTargetTrack.value;
+      if (state.tracks.length === 0) {
+        el.silenceTargetTrack.innerHTML = '<option value="">先にトラックを追加してください</option>';
+        el.silenceTargetTrack.disabled = true;
+        return;
+      }
+
+      el.silenceTargetTrack.disabled = state.isProcessing;
+      el.silenceTargetTrack.innerHTML = state.tracks.map((t, i) =>
+        `<option value="${escapeHtml(t.id)}">#${i + 1} ${escapeHtml(t.name)} (${formatTime(t.duration)})</option>`
+      ).join('');
+
+      if (state.tracks.some((t) => t.id === prevVal)) {
+        el.silenceTargetTrack.value = prevVal;
+      } else if (state.selectedTrackId && state.tracks.some((t) => t.id === state.selectedTrackId)) {
+        el.silenceTargetTrack.value = state.selectedTrackId;
+      } else {
+        el.silenceTargetTrack.value = state.tracks[0].id;
+      }
+    }
+
     function computeTotalDuration() {
-      const tracksDur = state.tracks.reduce((sum, t) => sum + (Number.isFinite(t.duration) ? t.duration : 0), 0);
+      const tracksDur = state.tracks.reduce((sum, t) => sum + getTrackTrimRange(t).duration, 0);
       const { gapSec } = getSettings();
       const gapsDur = state.tracks.length > 1 ? (state.tracks.length - 1) * gapSec : 0;
       return tracksDur + gapsDur;
@@ -772,11 +1006,13 @@
 
       for (let i = 0; i < state.tracks.length; i++) {
         const track = state.tracks[i];
-        const dur = Number.isFinite(track.duration) && track.duration > 0 ? track.duration : 0;
+        const trim = getTrackTrimRange(track);
+        const dur = trim.duration;
         segments.push({
           type: 'track',
           trackIndex: i,
           track,
+          trim,
           start: cursor,
           end: cursor + dur,
           duration: dur,
@@ -809,9 +1045,14 @@
         }
       }
       const trackSeg = segments.find((s) => s.type === 'track' && s.trackIndex === state.previewQueueIndex);
-      const base = trackSeg ? trackSeg.start : 0;
-      const curInTrack = Math.max(0, audioPlayer.currentTime || 0);
-      return { current: Math.min(totalDuration, base + curInTrack), duration: totalDuration };
+      if (trackSeg) {
+        const offsetFromTrimStart = Math.max(0, (audioPlayer.currentTime || 0) - trackSeg.trim.start);
+        return {
+          current: Math.min(totalDuration, trackSeg.start + Math.min(trackSeg.duration, offsetFromTrimStart)),
+          duration: totalDuration,
+        };
+      }
+      return { current: 0, duration: totalDuration };
     }
 
     function getActiveDurationForSeek() {
@@ -825,14 +1066,12 @@
         return computeTotalDuration();
       }
       if (state.playingTrackId) {
-        if (Number.isFinite(audioPlayer.duration) && audioPlayer.duration > 0) {
-          return audioPlayer.duration;
-        }
-        return state.tracks.find((t) => t.id === state.playingTrackId)?.duration || 0;
+        const tr = state.tracks.find((t) => t.id === state.playingTrackId);
+        return tr ? getTrackTrimRange(tr).duration : 0;
       }
       if (state.tracks.length > 0) {
         const sel = state.tracks.find((t) => t.id === state.selectedTrackId) || state.tracks[0];
-        return sel?.duration || 0;
+        return sel ? getTrackTrimRange(sel).duration : 0;
       }
       if (state.resultUrl) {
         return state.resultDuration || 0;
@@ -875,11 +1114,13 @@
         return;
       }
       if (state.playingTrackId) {
-        const dur = Number.isFinite(audioPlayer.duration) && audioPlayer.duration > 0
-          ? audioPlayer.duration
-          : (state.tracks.find((t) => t.id === state.playingTrackId)?.duration || 0);
-        updateSeekUI(audioPlayer.currentTime || 0, dur);
-        return;
+        const tr = state.tracks.find((t) => t.id === state.playingTrackId);
+        if (tr) {
+          const trim = getTrackTrimRange(tr);
+          const relCur = Math.max(0, Math.min(trim.duration, (audioPlayer.currentTime || 0) - trim.start));
+          updateSeekUI(relCur, trim.duration);
+          return;
+        }
       }
       const dur = getActiveDurationForSeek();
       updateSeekUI(0, dur);
@@ -940,10 +1181,16 @@
       el.btnReverseOrder.disabled = count < 2 || state.isProcessing;
       el.btnClearAll.disabled = !hasTracks;
       el.btnMerge.disabled = !hasTracks;
+      el.btnRunSilenceDetect.disabled = !hasTracks;
+      el.btnExportSplitZip.disabled = !hasTracks || state.detectedSegments.length === 0;
 
       el.btnMergeLabel.textContent = count > 0
         ? `${count} ファイルを1つに結合する`
         : 'ファイルを1つに結合する';
+
+      el.btnExportSplitZipLabel.textContent = state.detectedSegments.length > 0
+        ? `${state.detectedSegments.length} 区間を ZIP で一括保存`
+        : '検出区間を ZIP で一括保存';
 
       if (state.isPreviewQueue) {
         el.iconPreviewQueue.className = 'fa-solid fa-stop text-amber-400';
@@ -1046,6 +1293,7 @@
       const idx = state.tracks.findIndex((t) => t.id === trackId);
       if (idx < 0) return;
       const track = state.tracks[idx];
+      const trim = getTrackTrimRange(track);
 
       clearGapTimers();
       state.isPlayingResult = false;
@@ -1065,23 +1313,28 @@
         await waitForAudioMetadata(audioPlayer);
       }
 
-      const appliedTime = setAudioTimeImmediate(audioPlayer, seekOffsetSec, track.duration);
+      const clampedOffset = Math.max(0, Math.min(trim.duration, seekOffsetSec));
+      const absoluteTarget = Math.min(
+        trim.end > 0 ? trim.end : (track.duration || trim.start + clampedOffset),
+        trim.start + clampedOffset
+      );
+      const appliedTime = setAudioTimeImmediate(audioPlayer, absoluteTarget, track.duration);
+      const relPos = Math.max(0, Math.min(trim.duration, appliedTime - trim.start));
 
       el.btnPlayerToggle.disabled = false;
       el.btnPlayerStop.disabled = false;
       el.iconPlayerToggle.className = autoPlay ? 'fa-solid fa-pause text-sm' : 'fa-solid fa-play text-sm';
       el.playerModeTag.textContent = fromQueue ? `QUEUE ${idx + 1}/${state.tracks.length}` : `TRACK #${idx + 1}`;
       el.playerModeTag.className = 'text-[10px] font-mono uppercase tracking-wider px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-500/30';
-      el.playerTrackTitle.textContent = track.name;
+      el.playerTrackTitle.textContent = `${track.name} (${formatTime(trim.start)}〜${formatTime(trim.end)})`;
 
       if (fromQueue) {
         const { current, duration } = getCurrentQueueTimelinePosition();
         el.playerTimeDisplay.textContent = `${formatTime(current)} / ${formatTime(duration)}`;
         updateSeekUI(current, duration);
       } else {
-        const dur = Number.isFinite(audioPlayer.duration) && audioPlayer.duration > 0 ? audioPlayer.duration : track.duration;
-        el.playerTimeDisplay.textContent = `${formatTime(appliedTime)} / ${formatTime(dur)}`;
-        updateSeekUI(appliedTime, dur);
+        el.playerTimeDisplay.textContent = `${formatTime(relPos)} / ${formatTime(trim.duration)}`;
+        updateSeekUI(relPos, trim.duration);
       }
 
       updateSummaryAndButtons();
@@ -1206,12 +1459,16 @@
       }
 
       if (state.playingTrackId) {
-        const dur = Number.isFinite(audioPlayer.duration) && audioPlayer.duration > 0
-          ? audioPlayer.duration
-          : (state.tracks.find((t) => t.id === state.playingTrackId)?.duration || 0);
-        const nextTime = setAudioTimeImmediate(audioPlayer, clampedTarget, dur);
-        el.playerTimeDisplay.textContent = `${formatTime(nextTime)} / ${formatTime(dur)}`;
-        updateSeekUI(nextTime, dur);
+        const tr = state.tracks.find((t) => t.id === state.playingTrackId);
+        if (tr) {
+          const trim = getTrackTrimRange(tr);
+          const relTarget = Math.max(0, Math.min(trim.duration, clampedTarget));
+          const absTarget = trim.start + relTarget;
+          const nextTime = setAudioTimeImmediate(audioPlayer, absTarget, tr.duration);
+          const nextRel = Math.max(0, Math.min(trim.duration, nextTime - trim.start));
+          el.playerTimeDisplay.textContent = `${formatTime(nextRel)} / ${formatTime(trim.duration)}`;
+          updateSeekUI(nextRel, trim.duration);
+        }
         return;
       }
 
@@ -1269,6 +1526,18 @@
 
     audioPlayer.addEventListener('timeupdate', () => {
       if (state.isInGapPause) return;
+
+      if (!state.isPlayingResult && state.playingTrackId) {
+        const activeTrack = state.tracks.find((t) => t.id === state.playingTrackId);
+        if (activeTrack) {
+          const trim = getTrackTrimRange(activeTrack);
+          if (trim.end > trim.start && (audioPlayer.currentTime || 0) >= trim.end) {
+            audioPlayer.dispatchEvent(new Event('ended'));
+            return;
+          }
+        }
+      }
+
       if (state.isPreviewQueue) {
         const { current, duration } = getCurrentQueueTimelinePosition();
         el.playerTimeDisplay.textContent = `${formatTime(current)} / ${formatTime(duration)}`;
@@ -1278,12 +1547,23 @@
         return;
       }
 
+      if (!state.isPlayingResult && state.playingTrackId) {
+        const tr = state.tracks.find((t) => t.id === state.playingTrackId);
+        if (tr) {
+          const trim = getTrackTrimRange(tr);
+          const relCur = Math.max(0, Math.min(trim.duration, (audioPlayer.currentTime || 0) - trim.start));
+          el.playerTimeDisplay.textContent = `${formatTime(relCur)} / ${formatTime(trim.duration)}`;
+          if (!state.isSeeking) {
+            updateSeekUI(relCur, trim.duration);
+          }
+          return;
+        }
+      }
+
       const cur = audioPlayer.currentTime || 0;
       const dur = Number.isFinite(audioPlayer.duration) && audioPlayer.duration > 0
         ? audioPlayer.duration
-        : (state.isPlayingResult
-            ? state.resultDuration
-            : (state.tracks.find((t) => t.id === state.playingTrackId)?.duration || 0));
+        : (state.isPlayingResult ? state.resultDuration : 0);
       el.playerTimeDisplay.textContent = `${formatTime(cur)} / ${dur > 0 ? formatTime(dur) : '--:--.-'}`;
       if (!state.isSeeking) {
         updateSeekUI(cur, dur);
@@ -1350,6 +1630,14 @@
       });
     }
 
+    function revokeObjectUrlIfUnused(url) {
+      if (!url) return;
+      const stillUsed = state.tracks.some((t) => t.objectUrl === url);
+      if (!stillUsed) {
+        URL.revokeObjectURL(url);
+      }
+    }
+
     async function addFiles(fileList) {
       const files = Array.from(fileList || []);
       if (files.length === 0) return;
@@ -1372,6 +1660,8 @@
           ext: (ext || file.type.split('/')[1] || 'media').toUpperCase(),
           size: file.size,
           duration,
+          trimStart: 0,
+          trimEnd: duration > 0 ? Math.round(duration * 100) / 100 : 0,
           objectUrl,
         });
       }
@@ -1386,9 +1676,32 @@
           el.settingFilename.value = stripExt(base);
           saveSettings();
         }
+        syncTargetTrackSelect();
         renderTrackList();
         updateSummaryAndButtons();
         if (!state.playingTrackId && !state.isPlayingResult && !state.isPreviewQueue) {
+          updateSeekBarFromPlayer();
+        }
+      }
+    }
+
+    function updateTrackTrim(trackId, nextStart, nextEnd) {
+      const track = state.tracks.find((t) => t.id === trackId);
+      if (!track) return;
+
+      const maxDur = track.duration > 0 ? track.duration : Infinity;
+      const start = Math.max(0, Math.min(maxDur > 0 ? maxDur - 0.1 : Infinity, nextStart));
+      const end = Math.max(start + 0.1, Math.min(maxDur, nextEnd));
+
+      track.trimStart = Math.round(start * 100) / 100;
+      track.trimEnd = Math.round(end * 100) / 100;
+
+      if (state.isPreviewQueue) {
+        stopPlayback(true);
+      } else {
+        renderTrackList();
+        updateSummaryAndButtons();
+        if (!state.isSeeking) {
           updateSeekBarFromPlayer();
         }
       }
@@ -1405,6 +1718,7 @@
       if (state.isPreviewQueue) {
         stopPlayback(true);
       }
+      syncTargetTrackSelect();
       renderTrackList();
       updateSummaryAndButtons();
     }
@@ -1413,15 +1727,19 @@
       const idx = state.tracks.findIndex((t) => t.id === trackId);
       if (idx < 0) return;
       const [removed] = state.tracks.splice(idx, 1);
-      if (removed?.objectUrl) {
-        URL.revokeObjectURL(removed.objectUrl);
-      }
       if (state.playingTrackId === trackId || state.isPreviewQueue) {
         stopPlayback(true);
       }
+      revokeObjectUrlIfUnused(removed?.objectUrl);
       if (state.selectedTrackId === trackId) {
         state.selectedTrackId = state.tracks[0]?.id || null;
       }
+      if (state.detectedSourceTrackId === trackId) {
+        state.detectedSourceTrackId = null;
+        state.detectedSegments = [];
+        el.detectedSegmentsBox.classList.add('hidden');
+      }
+      syncTargetTrackSelect();
       renderTrackList();
       updateSummaryAndButtons();
       if (!state.playingTrackId && !state.isPlayingResult && !state.isPreviewQueue) {
@@ -1435,17 +1753,23 @@
       if (state.isPreviewQueue) {
         stopPlayback(true);
       }
+      syncTargetTrackSelect();
       renderTrackList();
       updateSummaryAndButtons();
     }
 
     function clearAllTracks() {
       stopPlayback(true);
-      for (const t of state.tracks) {
-        if (t.objectUrl) URL.revokeObjectURL(t.objectUrl);
-      }
+      const urls = state.tracks.map((t) => t.objectUrl);
       state.tracks = [];
       state.selectedTrackId = null;
+      state.detectedSourceTrackId = null;
+      state.detectedSegments = [];
+      el.detectedSegmentsBox.classList.add('hidden');
+      for (const u of new Set(urls)) {
+        if (u) URL.revokeObjectURL(u);
+      }
+      syncTargetTrackSelect();
       renderTrackList();
       updateSummaryAndButtons();
       updateSeekBarFromPlayer();
@@ -1465,60 +1789,113 @@
       el.trackList.innerHTML = state.tracks.map((track, idx) => {
         const isPlaying = state.playingTrackId === track.id;
         const isSelected = state.selectedTrackId === track.id;
+        const trim = getTrackTrimRange(track);
+        const isTrimmed = trim.start > 0.01 || (track.duration > 0 && Math.abs(trim.end - track.duration) > 0.05);
+
         return `
           <li draggable="${!state.isProcessing}" data-track-id="${escapeHtml(track.id)}" data-index="${idx}"
-            class="track-item group flex items-center gap-3 px-4 py-3 transition ${
+            class="track-item group flex flex-col gap-2 px-4 py-3 transition ${
               isPlaying
                 ? 'bg-indigo-950/35'
                 : isSelected
                   ? 'bg-zinc-900/70'
                   : 'hover:bg-studio-cardHover/60'
             }">
-            <div class="drag-handle cursor-grab active:cursor-grabbing text-zinc-500 hover:text-zinc-300 px-1 select-none" title="ドラッグして並べ替え">
-              <i class="fa-solid fa-grip-vertical text-xs"></i>
-            </div>
+            <div class="flex items-center gap-3">
+              <div class="drag-handle cursor-grab active:cursor-grabbing text-zinc-500 hover:text-zinc-300 px-1 select-none" title="ドラッグして並べ替え">
+                <i class="fa-solid fa-grip-vertical text-xs"></i>
+              </div>
 
-            <span class="w-6 text-center text-xs font-mono ${isPlaying ? 'text-indigo-400 font-bold' : 'text-zinc-500'}">
-              ${idx + 1}
-            </span>
+              <span class="w-6 text-center text-xs font-mono ${isPlaying ? 'text-indigo-400 font-bold' : 'text-zinc-500'}">
+                ${idx + 1}
+              </span>
 
-            <button type="button" data-action="play" data-id="${escapeHtml(track.id)}"
-              class="w-8 h-8 rounded-lg ${
-                isPlaying
-                  ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/30'
-                  : 'bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700/70'
-              } flex items-center justify-center shrink-0 transition cursor-pointer"
-              title="${isPlaying ? '一時停止' : 'このトラックを試聴'}">
-              <i class="fa-solid ${isPlaying && !audioPlayer.paused ? 'fa-pause' : 'fa-play'} text-[11px]"></i>
-            </button>
+              <button type="button" data-action="play" data-id="${escapeHtml(track.id)}"
+                class="w-8 h-8 rounded-lg ${
+                  isPlaying
+                    ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/30'
+                    : 'bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700/70'
+                } flex items-center justify-center shrink-0 transition cursor-pointer"
+                title="${isPlaying ? '一時停止' : 'このトラックを試聴'}">
+                <i class="fa-solid ${isPlaying && !audioPlayer.paused ? 'fa-pause' : 'fa-play'} text-[11px]"></i>
+              </button>
 
-            <div class="min-w-0 flex-1">
-              <p class="text-xs sm:text-sm font-medium ${isPlaying ? 'text-indigo-200' : 'text-zinc-100'} truncate">
-                ${escapeHtml(track.name)}
-              </p>
-              <div class="flex items-center gap-2 text-[11px] font-mono text-zinc-400 mt-0.5">
-                <span class="px-1.5 py-0.2 rounded bg-zinc-800 text-zinc-300 text-[10px]">${escapeHtml(track.ext)}</span>
-                <span>${formatBytes(track.size)}</span>
-                <span>•</span>
-                <span>${formatTime(track.duration)}</span>
+              <div class="min-w-0 flex-1">
+                <p class="text-xs sm:text-sm font-medium ${isPlaying ? 'text-indigo-200' : 'text-zinc-100'} truncate">
+                  ${escapeHtml(track.name)}
+                </p>
+                <div class="flex flex-wrap items-center gap-2 text-[11px] font-mono text-zinc-400 mt-0.5">
+                  <span class="px-1.5 py-0.2 rounded bg-zinc-800 text-zinc-300 text-[10px]">${escapeHtml(track.ext)}</span>
+                  <span>${formatBytes(track.size)}</span>
+                  <span>•</span>
+                  <span class="${isTrimmed ? 'text-indigo-300 font-semibold' : ''}">
+                    ${formatTime(trim.duration)}${isTrimmed ? ` (元 ${formatTime(track.duration)})` : ''}
+                  </span>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-1 shrink-0">
+                <button type="button" data-action="up" data-id="${escapeHtml(track.id)}" ${idx === 0 || state.isProcessing ? 'disabled' : ''}
+                  class="w-7 h-7 rounded-lg bg-zinc-800/80 hover:bg-zinc-700 disabled:opacity-30 disabled:pointer-events-none text-zinc-300 flex items-center justify-center text-xs transition cursor-pointer"
+                  title="上へ移動">
+                  <i class="fa-solid fa-chevron-up"></i>
+                </button>
+                <button type="button" data-action="down" data-id="${escapeHtml(track.id)}" ${idx === state.tracks.length - 1 || state.isProcessing ? 'disabled' : ''}
+                  class="w-7 h-7 rounded-lg bg-zinc-800/80 hover:bg-zinc-700 disabled:opacity-30 disabled:pointer-events-none text-zinc-300 flex items-center justify-center text-xs transition cursor-pointer"
+                  title="下へ移動">
+                  <i class="fa-solid fa-chevron-down"></i>
+                </button>
+                <button type="button" data-action="remove" data-id="${escapeHtml(track.id)}" ${state.isProcessing ? 'disabled' : ''}
+                  class="w-7 h-7 rounded-lg bg-zinc-800/80 hover:bg-rose-950 hover:text-rose-300 disabled:opacity-30 disabled:pointer-events-none text-zinc-400 flex items-center justify-center text-xs transition cursor-pointer"
+                  title="削除">
+                  <i class="fa-solid fa-xmark"></i>
+                </button>
               </div>
             </div>
 
-            <div class="flex items-center gap-1 shrink-0">
-              <button type="button" data-action="up" data-id="${escapeHtml(track.id)}" ${idx === 0 || state.isProcessing ? 'disabled' : ''}
-                class="w-7 h-7 rounded-lg bg-zinc-800/80 hover:bg-zinc-700 disabled:opacity-30 disabled:pointer-events-none text-zinc-300 flex items-center justify-center text-xs transition cursor-pointer"
-                title="上へ移動">
-                <i class="fa-solid fa-chevron-up"></i>
+            <!-- カット範囲指定バー -->
+            <div class="pl-9 flex flex-wrap items-center gap-2 text-[11px] font-mono">
+              <span class="text-zinc-400 flex items-center gap-1">
+                <i class="fa-solid fa-scissors text-indigo-400 text-[10px]"></i>
+                カット:
+              </span>
+
+              <label class="flex items-center gap-1 text-zinc-300">
+                <span>開始</span>
+                <input type="number" step="0.1" min="0"
+                  max="${track.duration > 0 ? Math.max(0, (track.duration - 0.1)).toFixed(2) : 9999}"
+                  value="${trim.start.toFixed(1)}"
+                  data-trim-field="start" data-id="${escapeHtml(track.id)}" ${state.isProcessing ? 'disabled' : ''}
+                  class="w-16 rounded bg-zinc-950 border border-zinc-700 px-1.5 py-0.5 text-right text-white focus:border-indigo-500 outline-none" />
+                <span class="text-zinc-500">s</span>
+              </label>
+
+              <button type="button" data-action="set-start-now" data-id="${escapeHtml(track.id)}" ${state.isProcessing ? 'disabled' : ''}
+                class="px-1.5 py-0.5 rounded bg-zinc-800 hover:bg-zinc-700 disabled:opacity-40 text-[10px] font-sans text-zinc-300 transition cursor-pointer"
+                title="現在の再生位置を開始秒に設定">
+                現在位置を開始
               </button>
-              <button type="button" data-action="down" data-id="${escapeHtml(track.id)}" ${idx === state.tracks.length - 1 || state.isProcessing ? 'disabled' : ''}
-                class="w-7 h-7 rounded-lg bg-zinc-800/80 hover:bg-zinc-700 disabled:opacity-30 disabled:pointer-events-none text-zinc-300 flex items-center justify-center text-xs transition cursor-pointer"
-                title="下へ移動">
-                <i class="fa-solid fa-chevron-down"></i>
+
+              <label class="flex items-center gap-1 text-zinc-300">
+                <span>終了</span>
+                <input type="number" step="0.1" min="0.1"
+                  max="${track.duration > 0 ? track.duration.toFixed(2) : 9999}"
+                  value="${trim.end.toFixed(1)}"
+                  data-trim-field="end" data-id="${escapeHtml(track.id)}" ${state.isProcessing ? 'disabled' : ''}
+                  class="w-16 rounded bg-zinc-950 border border-zinc-700 px-1.5 py-0.5 text-right text-white focus:border-indigo-500 outline-none" />
+                <span class="text-zinc-500">s</span>
+              </label>
+
+              <button type="button" data-action="set-end-now" data-id="${escapeHtml(track.id)}" ${state.isProcessing ? 'disabled' : ''}
+                class="px-1.5 py-0.5 rounded bg-zinc-800 hover:bg-zinc-700 disabled:opacity-40 text-[10px] font-sans text-zinc-300 transition cursor-pointer"
+                title="現在の再生位置を終了秒に設定">
+                現在位置を終了
               </button>
-              <button type="button" data-action="remove" data-id="${escapeHtml(track.id)}" ${state.isProcessing ? 'disabled' : ''}
-                class="w-7 h-7 rounded-lg bg-zinc-800/80 hover:bg-rose-950 hover:text-rose-300 disabled:opacity-30 disabled:pointer-events-none text-zinc-400 flex items-center justify-center text-xs transition cursor-pointer"
-                title="削除">
-                <i class="fa-solid fa-xmark"></i>
+
+              <button type="button" data-action="reset-trim" data-id="${escapeHtml(track.id)}" ${state.isProcessing || !isTrimmed ? 'disabled' : ''}
+                class="ml-auto px-1.5 py-0.5 rounded bg-zinc-800/70 hover:bg-zinc-700 disabled:opacity-30 text-[10px] font-sans text-zinc-400 hover:text-zinc-200 transition cursor-pointer"
+                title="カット範囲を解除">
+                解除
               </button>
             </div>
           </li>
@@ -1527,8 +1904,9 @@
 
       el.trackList.querySelectorAll('.track-item').forEach((item) => {
         item.addEventListener('click', (e) => {
-          if (e.target.closest('button')) return;
+          if (e.target.closest('button, input')) return;
           state.selectedTrackId = item.dataset.trackId;
+          el.silenceTargetTrack.value = state.selectedTrackId;
           renderTrackList();
           if (!state.playingTrackId && !state.isPlayingResult && !state.isPreviewQueue) {
             updateSeekBarFromPlayer();
@@ -1571,12 +1949,34 @@
         });
       });
 
+      el.trackList.querySelectorAll('input[data-trim-field]').forEach((input) => {
+        input.addEventListener('change', (e) => {
+          e.stopPropagation();
+          const trackId = input.dataset.id;
+          const field = input.dataset.trimField;
+          const track = state.tracks.find((t) => t.id === trackId);
+          if (!track) return;
+          const currentTrim = getTrackTrimRange(track);
+          const val = parseFloat(input.value);
+          if (!Number.isFinite(val)) {
+            renderTrackList();
+            return;
+          }
+          if (field === 'start') {
+            updateTrackTrim(trackId, val, currentTrim.end);
+          } else {
+            updateTrackTrim(trackId, currentTrim.start, val);
+          }
+        });
+      });
+
       el.trackList.querySelectorAll('button[data-action]').forEach((btn) => {
         btn.addEventListener('click', (e) => {
           e.stopPropagation();
           const id = btn.dataset.id;
           const action = btn.dataset.action;
           const idx = state.tracks.findIndex((t) => t.id === id);
+          const track = state.tracks[idx];
           if (action === 'play') {
             if (state.playingTrackId === id && !audioPlayer.paused) {
               audioPlayer.pause();
@@ -1591,11 +1991,461 @@
             moveTrack(idx, idx + 1);
           } else if (action === 'remove') {
             removeTrack(id);
+          } else if (action === 'set-start-now' && track) {
+            const trim = getTrackTrimRange(track);
+            const nowSec = state.playingTrackId === id
+              ? (audioPlayer.currentTime || 0)
+              : (trim.start + (parseFloat(el.playerSeekBar.value) || 0));
+            updateTrackTrim(id, nowSec, trim.end);
+          } else if (action === 'set-end-now' && track) {
+            const trim = getTrackTrimRange(track);
+            const nowSec = state.playingTrackId === id
+              ? (audioPlayer.currentTime || trim.end)
+              : (trim.start + (parseFloat(el.playerSeekBar.value) || trim.end));
+            updateTrackTrim(id, trim.start, nowSec);
+          } else if (action === 'reset-trim' && track) {
+            const fullEnd = track.duration > 0 ? track.duration : trim.end;
+            updateTrackTrim(id, 0, fullEnd);
           }
         });
       });
     }
 
+    // 無音検出・余白適用・ZIP出力
+    async function detectSegmentsBySilence(file, {
+      thresholdDb = -40,
+      minSilenceSec = 0.5,
+      minSegmentSec = 0.2,
+    } = {}) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      const audioCtx = new AudioCtx();
+
+      try {
+        const arrayBuffer = await file.arrayBuffer();
+        const audioBuffer = await audioCtx.decodeAudioData(arrayBuffer);
+        const sampleRate = audioBuffer.sampleRate;
+        const totalDuration = audioBuffer.duration;
+        const numChannels = audioBuffer.numberOfChannels;
+
+        const hopSec = 0.02;
+        const hopSamples = Math.max(1, Math.floor(sampleRate * hopSec));
+        const totalFrames = Math.ceil(audioBuffer.length / hopSamples);
+        const thresholdAmp = Math.pow(10, thresholdDb / 20);
+
+        const channelDataList = [];
+        for (let ch = 0; ch < numChannels; ch++) {
+          channelDataList.push(audioBuffer.getChannelData(ch));
+        }
+
+        const isSilentFrame = new Uint8Array(totalFrames);
+        for (let f = 0; f < totalFrames; f++) {
+          const startSample = f * hopSamples;
+          const endSample = Math.min(audioBuffer.length, startSample + hopSamples);
+          let sumSq = 0;
+          let count = 0;
+
+          for (let ch = 0; ch < numChannels; ch++) {
+            const data = channelDataList[ch];
+            for (let s = startSample; s < endSample; s++) {
+              const v = data[s];
+              sumSq += v * v;
+              count++;
+            }
+          }
+
+          const rms = count > 0 ? Math.sqrt(sumSq / count) : 0;
+          isSilentFrame[f] = rms < thresholdAmp ? 1 : 0;
+        }
+
+        const silentIntervals = [];
+        let silenceStartFrame = null;
+
+        for (let f = 0; f < totalFrames; f++) {
+          if (isSilentFrame[f] === 1) {
+            if (silenceStartFrame === null) silenceStartFrame = f;
+          } else if (silenceStartFrame !== null) {
+            const dur = (f - silenceStartFrame) * hopSec;
+            if (dur >= minSilenceSec) {
+              silentIntervals.push({
+                start: silenceStartFrame * hopSec,
+                end: f * hopSec,
+              });
+            }
+            silenceStartFrame = null;
+          }
+        }
+        if (silenceStartFrame !== null) {
+          const dur = (totalFrames - silenceStartFrame) * hopSec;
+          if (dur >= minSilenceSec) {
+            silentIntervals.push({
+              start: silenceStartFrame * hopSec,
+              end: totalDuration,
+            });
+          }
+        }
+
+        const rawSegments = [];
+        let cursor = 0;
+        for (const gap of silentIntervals) {
+          if (gap.start - cursor >= minSegmentSec) {
+            rawSegments.push({
+              start: Math.max(0, cursor),
+              end: Math.min(totalDuration, gap.start),
+            });
+          }
+          cursor = gap.end;
+        }
+        if (totalDuration - cursor >= minSegmentSec) {
+          rawSegments.push({
+            start: Math.max(0, cursor),
+            end: totalDuration,
+          });
+        }
+
+        return { totalDuration, segments: rawSegments };
+      } finally {
+        await audioCtx.close().catch(() => {});
+      }
+    }
+
+    function applyPaddingAndMerge(segments, totalDuration, { prePadSec, postPadSec, mergeGapSec }) {
+      if (!Array.isArray(segments) || segments.length === 0) return [];
+      const maxDur = Number.isFinite(totalDuration) && totalDuration > 0 ? totalDuration : Infinity;
+
+      const padded = segments
+        .map((seg) => {
+          const start = Math.max(0, (Number(seg.start) || 0) - prePadSec);
+          const end = Math.min(maxDur, (Number(seg.end) || 0) + postPadSec);
+          return {
+            start: Math.round(start * 1000) / 1000,
+            end: Math.round(end * 1000) / 1000,
+          };
+        })
+        .filter((seg) => seg.end > seg.start + 0.02)
+        .sort((a, b) => a.start - b.start);
+
+      if (padded.length === 0) return [];
+
+      const merged = [{ ...padded[0] }];
+      for (let i = 1; i < padded.length; i++) {
+        const prev = merged[merged.length - 1];
+        const curr = padded[i];
+        if (curr.start <= prev.end + mergeGapSec) {
+          prev.end = Math.max(prev.end, curr.end);
+        } else {
+          merged.push({ ...curr });
+        }
+      }
+      return merged;
+    }
+
+    function renderDetectedSegments() {
+      if (!state.detectedSegments || state.detectedSegments.length === 0) {
+        el.detectedSegmentsBox.classList.add('hidden');
+        el.detectedSegmentsList.innerHTML = '';
+        updateSummaryAndButtons();
+        return;
+      }
+
+      el.detectedSegmentsBox.classList.remove('hidden');
+      el.detectedSegmentsSummary.textContent = `${state.detectedSegments.length} 区間を検出（余白適用・マージ済み）`;
+      el.detectedSegmentsList.innerHTML = state.detectedSegments.map((seg, i) => `
+        <li class="py-1.5 flex items-center justify-between gap-2 text-zinc-300">
+          <span>#${String(i + 1).padStart(2, '0')} ${formatTime(seg.start)} 〜 ${formatTime(seg.end)}</span>
+          <span class="text-indigo-300">${formatTime(Math.max(0, seg.end - seg.start))}</span>
+        </li>
+      `).join('');
+      updateSummaryAndButtons();
+    }
+
+    async function handleDetectSilenceSegments() {
+      const targetId = el.silenceTargetTrack.value || state.selectedTrackId || state.tracks[0]?.id;
+      const track = state.tracks.find((t) => t.id === targetId);
+      if (!track || state.isProcessing) return;
+
+      const opts = syncPaddingInputs('number');
+      saveSettings();
+
+      el.btnRunSilenceDetect.disabled = true;
+      el.btnRunSilenceDetect.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin text-indigo-400"></i><span>解析中...</span>';
+
+      try {
+        const detected = await detectSegmentsBySilence(track.file, {
+          thresholdDb: opts.thresholdDb,
+          minSilenceSec: opts.minSilenceSec,
+          minSegmentSec: 0.2,
+        });
+
+        state.detectedSourceTrackId = track.id;
+        state.detectedSegments = applyPaddingAndMerge(
+          detected.segments,
+          detected.totalDuration,
+          opts
+        );
+        renderDetectedSegments();
+        appendLog(`[Silence] ${track.name} から ${state.detectedSegments.length} 区間を検出しました（語頭+${opts.prePadSec}s / 語尾+${opts.postPadSec}s）。`);
+      } catch (err) {
+        console.error('Silence detection failed:', err);
+        alert(`無音検出に失敗しました: ${err?.message || err}`);
+      } finally {
+        el.btnRunSilenceDetect.innerHTML = '<i class="fa-solid fa-wave-square text-indigo-400"></i><span>余白付きで区間を検出</span>';
+        updateSummaryAndButtons();
+      }
+    }
+
+    function addDetectedSegmentsToQueue() {
+      const track = state.tracks.find((t) => t.id === state.detectedSourceTrackId)
+        || state.tracks.find((t) => t.id === el.silenceTargetTrack.value)
+        || state.tracks[0];
+      if (!track || state.detectedSegments.length === 0) return;
+
+      const ext = getExt(track.name) || 'wav';
+      const base = stripExt(track.name);
+      const digits = String(state.detectedSegments.length).length;
+
+      const added = state.detectedSegments.map((seg, i) => ({
+        id: `${Date.now()}-${i}-${Math.random().toString(36).slice(2, 8)}`,
+        file: track.file,
+        name: `${base}_part${String(i + 1).padStart(digits, '0')}.${ext}`,
+        ext: track.ext,
+        size: track.size,
+        duration: track.duration,
+        trimStart: Math.round(seg.start * 100) / 100,
+        trimEnd: Math.round(seg.end * 100) / 100,
+        objectUrl: track.objectUrl,
+      }));
+
+      state.tracks.push(...added);
+      renderTrackList();
+      updateSummaryAndButtons();
+    }
+
+    function crc32Uint8Array(bytes) {
+      let crc = 0xffffffff;
+      for (let i = 0; i < bytes.length; i++) {
+        crc ^= bytes[i];
+        for (let bit = 0; bit < 8; bit++) {
+          const mask = -(crc & 1);
+          crc = (crc >>> 1) ^ (0xedb88320 & mask);
+        }
+      }
+      return (crc ^ 0xffffffff) >>> 0;
+    }
+
+    function buildStoredZipBlob(entries) {
+      const encoder = new TextEncoder();
+      const localChunks = [];
+      const centralChunks = [];
+      let offset = 0;
+
+      for (const entry of entries) {
+        const nameBytes = encoder.encode(entry.name);
+        const dataBytes = entry.bytes instanceof Uint8Array ? entry.bytes : new Uint8Array(entry.bytes);
+        const crc = crc32Uint8Array(dataBytes);
+        const size = dataBytes.length;
+
+        const localHeader = new Uint8Array(30 + nameBytes.length);
+        const lv = new DataView(localHeader.buffer);
+        lv.setUint32(0, 0x04034b50, true);
+        lv.setUint16(4, 20, true);
+        lv.setUint16(6, 0x0800, true);
+        lv.setUint16(8, 0, true);
+        lv.setUint16(10, 0, true);
+        lv.setUint16(12, 0x0021, true);
+        lv.setUint32(14, crc, true);
+        lv.setUint32(18, size, true);
+        lv.setUint32(22, size, true);
+        lv.setUint16(26, nameBytes.length, true);
+        lv.setUint16(28, 0, true);
+        localHeader.set(nameBytes, 30);
+
+        localChunks.push(localHeader, dataBytes);
+
+        const centralHeader = new Uint8Array(46 + nameBytes.length);
+        const cv = new DataView(centralHeader.buffer);
+        cv.setUint32(0, 0x02014b50, true);
+        cv.setUint16(4, 20, true);
+        cv.setUint16(6, 20, true);
+        cv.setUint16(8, 0x0800, true);
+        cv.setUint16(10, 0, true);
+        cv.setUint16(12, 0, true);
+        cv.setUint16(14, 0x0021, true);
+        cv.setUint32(16, crc, true);
+        cv.setUint32(20, size, true);
+        cv.setUint32(24, size, true);
+        cv.setUint16(28, nameBytes.length, true);
+        cv.setUint16(30, 0, true);
+        cv.setUint16(32, 0, true);
+        cv.setUint16(34, 0, true);
+        cv.setUint16(36, 0, true);
+        cv.setUint32(38, 0, true);
+        cv.setUint32(42, offset, true);
+        centralHeader.set(nameBytes, 46);
+
+        centralChunks.push(centralHeader);
+        offset += localHeader.length + dataBytes.length;
+      }
+
+      const centralSize = centralChunks.reduce((sum, c) => sum + c.length, 0);
+      const eocd = new Uint8Array(22);
+      const ev = new DataView(eocd.buffer);
+      ev.setUint32(0, 0x06054b50, true);
+      ev.setUint16(4, 0, true);
+      ev.setUint16(6, 0, true);
+      ev.setUint16(8, entries.length, true);
+      ev.setUint16(10, entries.length, true);
+      ev.setUint32(12, centralSize, true);
+      ev.setUint32(16, offset, true);
+      ev.setUint16(20, 0, true);
+
+      return new Blob([...localChunks, ...centralChunks, eocd], { type: 'application/zip' });
+    }
+
+    function triggerSingleDownload(url, filename) {
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filename;
+      link.rel = 'noopener';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
+
+    async function exportSplitSegmentsAsZip() {
+      const targetId = state.detectedSourceTrackId || el.silenceTargetTrack.value || state.tracks[0]?.id;
+      const track = state.tracks.find((t) => t.id === targetId);
+      if (!track || state.detectedSegments.length === 0 || state.isProcessing) return;
+
+      stopPlayback(true);
+      state.isProcessing = true;
+      state.isCancelling = false;
+      state.encodeStartTime = performance.now();
+      clearLog();
+
+      el.resultPanel.classList.add('hidden');
+      el.progressPanel.classList.remove('hidden');
+      el.logPanel.classList.remove('hidden');
+      el.btnCancelEncode.disabled = false;
+      el.btnCancelEncode.classList.remove('opacity-50', 'pointer-events-none');
+      el.progressEtaText.textContent = '残り時間を算出中...';
+      updateSummaryAndButtons();
+
+      const settings = getSettings();
+      const cfg = CODEC_CONFIGS[settings.codec] || CODEC_CONFIGS.mp3;
+      const baseName = stripExt(sanitizeOutputFilename(settings.filename || stripExt(track.name), cfg.ext));
+      const zipFilename = `${baseName}_parts.zip`;
+      const srcExt = getExt(track.name) || 'bin';
+      const inputVirtualName = `split_source.${srcExt}`;
+      const layout = settings.channels === 1 ? 'mono' : 'stereo';
+
+      const zipEntries = [];
+      let zipUrl = null;
+
+      try {
+        const ffmpeg = await ensureFFmpegLoaded();
+        if (state.isCancelling) throw new Error('CANCELLED_BY_USER');
+
+        const srcBytes = await readFileAsUint8Array(track.file);
+        if (state.isCancelling) throw new Error('CANCELLED_BY_USER');
+        await ffmpeg.writeFile(inputVirtualName, srcBytes);
+
+        const total = state.detectedSegments.length;
+        const digits = String(total).length;
+
+        for (let i = 0; i < total; i++) {
+          if (state.isCancelling) throw new Error('CANCELLED_BY_USER');
+
+          const seg = state.detectedSegments[i];
+          const startSec = Math.max(0, Number(seg.start) || 0);
+          const endSec = Math.max(startSec + 0.05, Number(seg.end) || startSec + 0.05);
+          const entryName = `${baseName}_part${String(i + 1).padStart(digits, '0')}.${cfg.ext}`;
+          const virtualOutName = `split_out_${i}.${cfg.ext}`;
+
+          updateEncodeProgressUI(i / total);
+          el.progressStatusText.innerHTML =
+            `<i class="fa-solid fa-circle-notch fa-spin"></i><span>${escapeHtml(entryName)} をエンコード中... (${i + 1}/${total})</span>`;
+
+          const filterStr =
+            `[0:a]atrim=start=${startSec.toFixed(3)}:end=${endSec.toFixed(3)},` +
+            `asetpts=PTS-STARTPTS,` +
+            `aformat=sample_fmts=fltp|s16:sample_rates=${settings.sampleRate}:channel_layouts=${layout},` +
+            `aresample=async=1:first_pts=0[outa]`;
+
+          const args = [
+            '-i', inputVirtualName,
+            '-filter_complex', filterStr,
+            '-map', '[outa]',
+            '-ar', String(settings.sampleRate),
+            '-ac', String(settings.channels),
+            '-c:a', cfg.ffmpegCodec,
+            ...cfg.extraArgs(settings.bitrate),
+            '-y',
+            virtualOutName,
+          ];
+
+          appendLog(`$ ffmpeg ${args.join(' ')}`);
+          const exitCode = await ffmpeg.exec(args);
+          if (state.isCancelling) throw new Error('CANCELLED_BY_USER');
+          if (exitCode !== 0) {
+            throw new Error(`区間 ${i + 1} のエンコードに失敗しました (code: ${exitCode})`);
+          }
+
+          const outData = await ffmpeg.readFile(virtualOutName);
+          if (state.isCancelling) throw new Error('CANCELLED_BY_USER');
+          const outBytes = outData instanceof Uint8Array ? outData : new Uint8Array(outData);
+          if (!outBytes || outBytes.byteLength === 0) {
+            throw new Error(`区間 ${i + 1} の出力データが空です。`);
+          }
+
+          zipEntries.push({ name: entryName, bytes: outBytes });
+          try { await ffmpeg.deleteFile(virtualOutName); } catch (_) {}
+        }
+
+        el.progressStatusText.innerHTML =
+          `<i class="fa-solid fa-circle-notch fa-spin"></i><span>${escapeHtml(zipFilename)} を生成中...</span>`;
+
+        const zipBlob = buildStoredZipBlob(zipEntries);
+        zipUrl = URL.createObjectURL(zipBlob);
+        triggerSingleDownload(zipUrl, zipFilename);
+
+        updateEncodeProgressUI(1);
+        el.progressStatusText.innerHTML =
+          `<i class="fa-solid fa-check text-emerald-400"></i><span class="text-emerald-300">ZIP 出力完了（${zipEntries.length} ファイル • ${formatBytes(zipBlob.size)}）</span>`;
+      } catch (err) {
+        if (state.isCancelling || err?.message === 'CANCELLED_BY_USER') {
+          el.progressStatusText.innerHTML = '<i class="fa-solid fa-ban text-amber-400"></i><span class="text-amber-300">エンコードをキャンセルしました</span>';
+          el.progressEtaText.textContent = 'キャンセル済み';
+          el.progressBarFill.style.width = '0%';
+          appendLog('[Cancelled] 分割 ZIP 出力がキャンセルされました。');
+          return;
+        }
+        console.error('Split ZIP failed:', err);
+        el.progressStatusText.innerHTML = '<i class="fa-solid fa-triangle-exclamation text-rose-400"></i><span class="text-rose-300">ZIP 出力に失敗しました</span>';
+        el.progressEtaText.textContent = '--';
+        appendLog(`[ERROR] ${err?.message || err}`);
+        alert(`ZIP 出力に失敗しました: ${err?.message || err}`);
+      } finally {
+        try {
+          if (state.ffmpeg && !state.isCancelling) {
+            await state.ffmpeg.deleteFile(inputVirtualName);
+          }
+        } catch (_) {}
+        if (zipUrl) {
+          setTimeout(() => {
+            try { URL.revokeObjectURL(zipUrl); } catch (_) {}
+          }, 15000);
+        }
+        state.isProcessing = false;
+        state.isCancelling = false;
+        state.encodeStartTime = null;
+        el.btnCancelEncode.disabled = true;
+        el.btnCancelEncode.classList.add('opacity-50', 'pointer-events-none');
+        updateSummaryAndButtons();
+        renderTrackList();
+      }
+    }
+
+    // FFmpeg 初期化・結合処理
     async function loadAssetAsBlobUrl(localUrl, remoteUrl, mimeType, transformFn = null) {
       const candidates = [];
       if (window.location.protocol !== 'file:') {
@@ -1734,19 +2584,22 @@
       return new Uint8Array(buf);
     }
 
-    function buildFilterGraph(trackCount, sampleRate, channels, gapSec) {
+    function buildFilterGraph(tracks, sampleRate, channels, gapSec) {
       const layout = channels === 1 ? 'mono' : 'stereo';
       const parts = [];
       const concatInputs = [];
 
-      for (let i = 0; i < trackCount; i++) {
+      for (let i = 0; i < tracks.length; i++) {
+        const trim = getTrackTrimRange(tracks[i]);
         const label = `a${i}`;
+        const trimPrefix = `atrim=start=${trim.start.toFixed(3)}:end=${trim.end.toFixed(3)},asetpts=PTS-STARTPTS,`;
+
         parts.push(
-          `[${i}:a]aformat=sample_fmts=fltp|s16:sample_rates=${sampleRate}:channel_layouts=${layout},aresample=async=1:first_pts=0[${label}]`
+          `[${i}:a]${trimPrefix}aformat=sample_fmts=fltp|s16:sample_rates=${sampleRate}:channel_layouts=${layout},aresample=async=1:first_pts=0[${label}]`
         );
         concatInputs.push(`[${label}]`);
 
-        if (gapSec > 0 && i < trackCount - 1) {
+        if (gapSec > 0 && i < tracks.length - 1) {
           const gapLabel = `gap${i}`;
           parts.push(
             `anullsrc=r=${sampleRate}:cl=${layout},atrim=duration=${gapSec.toFixed(3)},asetpts=PTS-STARTPTS[${gapLabel}]`
@@ -1815,7 +2668,7 @@
         }
 
         const filterComplex = buildFilterGraph(
-          state.tracks.length,
+          state.tracks,
           settings.sampleRate,
           settings.channels,
           settings.gapSec
@@ -1976,6 +2829,41 @@
 
     el.settingFilename.addEventListener('input', saveSettings);
 
+    el.padPreRange.addEventListener('input', () => {
+      el.padPreNumber.value = el.padPreRange.value;
+      syncPaddingInputs('range');
+      saveSettings();
+    });
+
+    el.padPostRange.addEventListener('input', () => {
+      el.padPostNumber.value = el.padPostRange.value;
+      syncPaddingInputs('range');
+      saveSettings();
+    });
+
+    [el.padPreNumber, el.padPostNumber, el.silenceThresholdDb, el.silenceMinSec, el.padMergeGap].forEach((input) => {
+      input.addEventListener('change', () => {
+        syncPaddingInputs('number');
+        saveSettings();
+      });
+    });
+
+    el.btnResetPadding.addEventListener('click', () => {
+      el.padPreRange.value = String(DEFAULT_SILENCE_CONFIG.prePadSec);
+      el.padPreNumber.value = String(DEFAULT_SILENCE_CONFIG.prePadSec);
+      el.padPostRange.value = String(DEFAULT_SILENCE_CONFIG.postPadSec);
+      el.padPostNumber.value = String(DEFAULT_SILENCE_CONFIG.postPadSec);
+      el.silenceThresholdDb.value = String(DEFAULT_SILENCE_CONFIG.thresholdDb);
+      el.silenceMinSec.value = String(DEFAULT_SILENCE_CONFIG.minSilenceSec);
+      el.padMergeGap.value = String(DEFAULT_SILENCE_CONFIG.mergeGapSec);
+      syncPaddingInputs('number');
+      saveSettings();
+    });
+
+    el.btnRunSilenceDetect.addEventListener('click', handleDetectSilenceSegments);
+    el.btnAddSegmentsToQueue.addEventListener('click', addDetectedSegmentsToQueue);
+    el.btnExportSplitZip.addEventListener('click', exportSplitSegmentsAsZip);
+
     el.btnResetSettings.addEventListener('click', () => {
       localStorage.removeItem(STORAGE_KEY);
       el.settingCodec.value = 'mp3';
@@ -1985,6 +2873,14 @@
       el.settingGap.value = '0';
       el.settingGapNumber.value = '0';
       el.settingFilename.value = 'combined_audio';
+      el.padPreRange.value = String(DEFAULT_SILENCE_CONFIG.prePadSec);
+      el.padPreNumber.value = String(DEFAULT_SILENCE_CONFIG.prePadSec);
+      el.padPostRange.value = String(DEFAULT_SILENCE_CONFIG.postPadSec);
+      el.padPostNumber.value = String(DEFAULT_SILENCE_CONFIG.postPadSec);
+      el.silenceThresholdDb.value = String(DEFAULT_SILENCE_CONFIG.thresholdDb);
+      el.silenceMinSec.value = String(DEFAULT_SILENCE_CONFIG.minSilenceSec);
+      el.padMergeGap.value = String(DEFAULT_SILENCE_CONFIG.mergeGapSec);
+      syncPaddingInputs('number');
       syncCodecUI();
     });
 
@@ -2036,15 +2932,18 @@
     });
 
     window.addEventListener('beforeunload', () => {
-      for (const t of state.tracks) {
-        if (t.objectUrl) URL.revokeObjectURL(t.objectUrl);
+      const urls = new Set(state.tracks.map((t) => t.objectUrl));
+      for (const u of urls) {
+        if (u) URL.revokeObjectURL(u);
       }
       if (state.resultUrl) URL.revokeObjectURL(state.resultUrl);
     });
 
     // 初期化
     loadSettings();
+    syncPaddingInputs('number');
     syncCodecUI();
+    syncTargetTrackSelect();
     renderTrackList();
     updateSummaryAndButtons();
     updateSeekBarFromPlayer();
