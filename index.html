@@ -355,14 +355,22 @@
         </button>
       </div>
 
-      <!-- 進捗カード -->
+      <!-- 進捗カード（残り時間表示＆キャンセルボタン） -->
       <div id="progress-panel" class="hidden bg-studio-panel border border-studio-border rounded-2xl p-4 space-y-2.5 shadow-lg">
-        <div class="flex items-center justify-between text-xs">
-          <span id="progress-status-text" class="font-semibold text-indigo-300 flex items-center gap-2">
+        <div class="flex items-center justify-between text-xs gap-2">
+          <span id="progress-status-text" class="font-semibold text-indigo-300 flex items-center gap-2 min-w-0 truncate">
             <i class="fa-solid fa-circle-notch fa-spin"></i>
             <span>処理中...</span>
           </span>
-          <span id="progress-percent-text" class="font-mono text-zinc-300">0%</span>
+          <div class="flex items-center gap-2 font-mono text-zinc-300 shrink-0">
+            <span id="progress-eta-text" class="text-[11px] text-zinc-400">残り時間を算出中...</span>
+            <span id="progress-percent-text">0%</span>
+            <button id="btn-cancel-encode" type="button"
+              class="px-2 py-1 rounded-lg bg-rose-950/70 hover:bg-rose-900 border border-rose-700/60 text-[11px] font-sans font-semibold text-rose-200 transition flex items-center gap-1 cursor-pointer">
+              <i class="fa-solid fa-ban text-[10px]"></i>
+              <span>キャンセル</span>
+            </button>
+          </div>
         </div>
         <div class="w-full h-2.5 rounded-full bg-zinc-900 overflow-hidden border border-studio-border">
           <div id="progress-bar-fill" class="h-full bg-gradient-to-r from-indigo-500 to-cyan-400 transition-all duration-150" style="width: 0%"></div>
@@ -510,6 +518,8 @@
       ffmpeg: null,
       ffmpegLoaded: false,
       isProcessing: false,
+      isCancelling: false,
+      encodeStartTime: null,
       draggedIndex: null,
     };
 
@@ -542,7 +552,9 @@
       btnMergeLabel: document.getElementById('btn-merge-label'),
       progressPanel: document.getElementById('progress-panel'),
       progressStatusText: document.getElementById('progress-status-text'),
+      progressEtaText: document.getElementById('progress-eta-text'),
       progressPercentText: document.getElementById('progress-percent-text'),
+      btnCancelEncode: document.getElementById('btn-cancel-encode'),
       progressBarFill: document.getElementById('progress-bar-fill'),
       logPanel: document.getElementById('log-panel'),
       ffmpegLogBox: document.getElementById('ffmpeg-log-box'),
@@ -581,6 +593,43 @@
       const wholeSec = Math.floor(rem);
       const tenths = Math.floor((rem - wholeSec) * 10);
       return `${String(mins).padStart(2, '0')}:${String(wholeSec).padStart(2, '0')}.${tenths}`;
+    }
+
+    function formatEta(seconds) {
+      if (!Number.isFinite(seconds) || seconds <= 0) return '残り 0秒';
+      const totalSec = Math.ceil(seconds);
+      const mins = Math.floor(totalSec / 60);
+      const secs = totalSec % 60;
+      if (mins > 0) {
+        return `残り 約${mins}分${String(secs).padStart(2, '0')}秒`;
+      }
+      return `残り 約${secs}秒`;
+    }
+
+    function updateEncodeProgressUI(rawProgress) {
+      const ratio = Math.max(0, Math.min(1, Number.isFinite(rawProgress) ? rawProgress : 0));
+      const pct = Math.round(ratio * 100);
+      el.progressPercentText.textContent = `${pct}%`;
+      el.progressBarFill.style.width = `${pct}%`;
+
+      if (state.isCancelling) {
+        el.progressEtaText.textContent = '中断処理中';
+        return;
+      }
+
+      if (pct >= 100) {
+        el.progressEtaText.textContent = '残り 0秒';
+        return;
+      }
+
+      if (!state.encodeStartTime || ratio < 0.03) {
+        el.progressEtaText.textContent = '残り時間を算出中...';
+        return;
+      }
+
+      const elapsedSec = (performance.now() - state.encodeStartTime) / 1000;
+      const remainingSec = Math.max(0, (elapsedSec / ratio) - elapsedSec);
+      el.progressEtaText.textContent = formatEta(remainingSec);
     }
 
     function formatBytes(bytes) {
@@ -1587,6 +1636,7 @@
       el.progressPanel.classList.remove('hidden');
       el.logPanel.classList.remove('hidden');
       el.progressStatusText.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i><span>FFmpeg WebAssembly コアを読み込み中...</span>';
+      el.progressEtaText.textContent = '残り時間を算出中...';
       el.progressPercentText.textContent = '5%';
       el.progressBarFill.style.width = '5%';
       appendLog('Initializing @ffmpeg/ffmpeg (ESM)...');
@@ -1606,10 +1656,8 @@
         });
 
         ffmpeg.on('progress', ({ progress }) => {
-          if (!state.isProcessing) return;
-          const pct = Math.max(0, Math.min(100, Math.round((progress || 0) * 100)));
-          el.progressPercentText.textContent = `${pct}%`;
-          el.progressBarFill.style.width = `${pct}%`;
+          if (!state.isProcessing || state.isCancelling) return;
+          updateEncodeProgressUI(progress);
         });
 
         const coreURL = await loadAssetAsBlobUrl(
@@ -1629,11 +1677,20 @@
           (code) => code.replace(/from\s+["']\.\/([^"']+)["']/g, `from "${FFMPEG_ESM_BASE}$1"`)
         );
 
+        if (state.isCancelling) {
+          throw new Error('CANCELLED_BY_USER');
+        }
+
         await ffmpeg.load({
           coreURL,
           wasmURL,
           classWorkerURL,
         });
+
+        if (state.isCancelling) {
+          try { ffmpeg.terminate(); } catch (_) {}
+          throw new Error('CANCELLED_BY_USER');
+        }
 
         state.ffmpeg = ffmpeg;
         state.ffmpegLoaded = true;
@@ -1641,9 +1698,34 @@
         appendLog('FFmpeg WebAssembly initialized successfully.');
         return ffmpeg;
       } catch (err) {
+        if (state.isCancelling || err?.message === 'CANCELLED_BY_USER') {
+          throw err;
+        }
         setFFmpegBadge('error', 'FFmpeg 読込失敗');
         appendLog(`[ERROR] FFmpeg initialization failed: ${err?.message || err}`);
         throw err;
+      }
+    }
+
+    async function cancelEncoding() {
+      if (!state.isProcessing || state.isCancelling) return;
+      state.isCancelling = true;
+      el.btnCancelEncode.disabled = true;
+      el.btnCancelEncode.classList.add('opacity-50', 'pointer-events-none');
+      el.progressStatusText.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin text-rose-400"></i><span class="text-rose-300">エンコードをキャンセル中...</span>';
+      el.progressEtaText.textContent = '中断処理中';
+      appendLog('[Cancel] ユーザー操作によりエンコードを中止しています...');
+
+      try {
+        if (state.ffmpeg && typeof state.ffmpeg.terminate === 'function') {
+          state.ffmpeg.terminate();
+        }
+      } catch (err) {
+        appendLog(`[Warn] Worker terminate error: ${err?.message || err}`);
+      } finally {
+        state.ffmpeg = null;
+        state.ffmpegLoaded = false;
+        setFFmpegBadge('idle', 'FFmpeg 待機中');
       }
     }
 
@@ -1683,10 +1765,16 @@
 
       stopPlayback(true);
       state.isProcessing = true;
+      state.isCancelling = false;
+      state.encodeStartTime = performance.now();
       clearLog();
+
       el.resultPanel.classList.add('hidden');
       el.progressPanel.classList.remove('hidden');
       el.logPanel.classList.remove('hidden');
+      el.btnCancelEncode.disabled = false;
+      el.btnCancelEncode.classList.remove('opacity-50', 'pointer-events-none');
+      el.progressEtaText.textContent = '残り時間を算出中...';
       updateSummaryAndButtons();
 
       const settings = getSettings();
@@ -1697,19 +1785,33 @@
       try {
         const ffmpeg = await ensureFFmpegLoaded();
 
+        if (state.isCancelling) {
+          throw new Error('CANCELLED_BY_USER');
+        }
+
         el.progressStatusText.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i><span>入力ファイルを仮想ファイルシステムへ展開中...</span>';
         el.progressPercentText.textContent = '10%';
         el.progressBarFill.style.width = '10%';
 
         const args = [];
         for (let i = 0; i < state.tracks.length; i++) {
+          if (state.isCancelling) {
+            throw new Error('CANCELLED_BY_USER');
+          }
           const track = state.tracks[i];
           const srcExt = getExt(track.name) || 'bin';
           const inName = `input_${i}.${srcExt}`;
           const bytes = await readFileAsUint8Array(track.file);
+          if (state.isCancelling) {
+            throw new Error('CANCELLED_BY_USER');
+          }
           await ffmpeg.writeFile(inName, bytes);
           writtenInputNames.push(inName);
           args.push('-i', inName);
+        }
+
+        if (state.isCancelling) {
+          throw new Error('CANCELLED_BY_USER');
         }
 
         const filterComplex = buildFilterGraph(
@@ -1734,11 +1836,18 @@
         el.progressStatusText.innerHTML = `<i class="fa-solid fa-circle-notch fa-spin"></i><span>${cfg.label} で結合・エンコード中...</span>`;
 
         const exitCode = await ffmpeg.exec(args);
+        if (state.isCancelling) {
+          throw new Error('CANCELLED_BY_USER');
+        }
         if (exitCode !== 0) {
           throw new Error(`FFmpeg exited with code ${exitCode}`);
         }
 
         const outData = await ffmpeg.readFile(outputFilename);
+        if (state.isCancelling) {
+          throw new Error('CANCELLED_BY_USER');
+        }
+
         const outBytes = outData instanceof Uint8Array ? outData : new Uint8Array(outData);
         if (!outBytes || outBytes.byteLength === 0) {
           throw new Error('出力ファイルが空です。入力ファイルに音声ストリームが含まれているか確認してください。');
@@ -1754,8 +1863,7 @@
         state.resultFilename = outputFilename;
         state.resultDuration = await probeMediaDuration(resultUrl);
 
-        el.progressPercentText.textContent = '100%';
-        el.progressBarFill.style.width = '100%';
+        updateEncodeProgressUI(1);
         el.progressStatusText.innerHTML = '<i class="fa-solid fa-check text-emerald-400"></i><span class="text-emerald-300">完了</span>';
 
         el.resultMeta.textContent = `${outputFilename} • ${formatBytes(blob.size)} • ${settings.sampleRate}Hz / ${settings.channels === 1 ? 'Mono' : 'Stereo'}`;
@@ -1770,13 +1878,27 @@
         }
         try { await ffmpeg.deleteFile(outputFilename); } catch (_) {}
       } catch (err) {
+        if (state.isCancelling || err?.message === 'CANCELLED_BY_USER') {
+          el.progressStatusText.innerHTML = '<i class="fa-solid fa-ban text-amber-400"></i><span class="text-amber-300">エンコードをキャンセルしました</span>';
+          el.progressEtaText.textContent = 'キャンセル済み';
+          el.progressBarFill.style.width = '0%';
+          appendLog('[Cancelled] エンコード処理がキャンセルされました。');
+          el.logPanel.classList.remove('hidden');
+          return;
+        }
+
         console.error('Merge failed:', err);
         el.progressStatusText.innerHTML = '<i class="fa-solid fa-triangle-exclamation text-rose-400"></i><span class="text-rose-300">結合に失敗しました</span>';
+        el.progressEtaText.textContent = '--';
         appendLog(`[ERROR] ${err?.message || err}`);
         el.logPanel.classList.remove('hidden');
         alert(`結合に失敗しました: ${err?.message || err}`);
       } finally {
         state.isProcessing = false;
+        state.isCancelling = false;
+        state.encodeStartTime = null;
+        el.btnCancelEncode.disabled = true;
+        el.btnCancelEncode.classList.add('opacity-50', 'pointer-events-none');
         updateSummaryAndButtons();
         renderTrackList();
       }
@@ -1867,6 +1989,7 @@
     });
 
     el.btnMerge.addEventListener('click', mergeTracks);
+    el.btnCancelEncode.addEventListener('click', cancelEncoding);
 
     el.btnPlayResult.addEventListener('click', () => playResultAudio(null, true));
 
