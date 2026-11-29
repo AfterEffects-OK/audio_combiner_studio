@@ -202,35 +202,46 @@
         <ul id="track-list-container" class="divide-y divide-studio-border/80 max-h-[540px] overflow-y-auto hidden"></ul>
       </div>
 
-      <!-- 試聴プレイヤーバー -->
-      <div id="mini-player-bar" class="bg-studio-panel border border-studio-border rounded-2xl p-4 flex flex-col sm:flex-row items-stretch sm:items-center gap-3.5 shadow-lg">
-        <div class="flex items-center gap-3 min-w-0 flex-1">
-          <button id="btn-player-toggle" type="button" disabled
-            class="w-10 h-10 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:bg-zinc-800 disabled:text-zinc-600 text-white flex items-center justify-center shrink-0 transition">
-            <i id="icon-player-toggle" class="fa-solid fa-play text-sm"></i>
-          </button>
-          <button id="btn-player-stop" type="button" disabled
-            class="w-9 h-9 rounded-xl bg-zinc-800 hover:bg-zinc-700 disabled:opacity-40 disabled:pointer-events-none text-zinc-300 flex items-center justify-center shrink-0 transition"
-            title="停止">
-            <i class="fa-solid fa-stop text-xs"></i>
-          </button>
-          <div class="min-w-0 flex-1">
-            <div class="flex items-center justify-between gap-2">
-              <span id="player-mode-tag" class="text-[10px] font-mono uppercase tracking-wider px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400">
-                STANDBY
-              </span>
-              <span id="player-time-display" class="text-xs font-mono text-zinc-400 shrink-0">00:00.0 / 00:00.0</span>
+      <!-- 試聴プレイヤーバー（シークバー対応） -->
+      <div id="mini-player-bar" class="bg-studio-panel border border-studio-border rounded-2xl p-4 flex flex-col gap-3 shadow-lg">
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3.5">
+          <div class="flex items-center gap-3 min-w-0 flex-1">
+            <button id="btn-player-toggle" type="button" disabled
+              class="w-10 h-10 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:bg-zinc-800 disabled:text-zinc-600 text-white flex items-center justify-center shrink-0 transition cursor-pointer disabled:cursor-not-allowed">
+              <i id="icon-player-toggle" class="fa-solid fa-play text-sm"></i>
+            </button>
+            <button id="btn-player-stop" type="button" disabled
+              class="w-9 h-9 rounded-xl bg-zinc-800 hover:bg-zinc-700 disabled:opacity-40 disabled:pointer-events-none text-zinc-300 flex items-center justify-center shrink-0 transition cursor-pointer"
+              title="停止">
+              <i class="fa-solid fa-stop text-xs"></i>
+            </button>
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center justify-between gap-2">
+                <span id="player-mode-tag" class="text-[10px] font-mono uppercase tracking-wider px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400">
+                  STANDBY
+                </span>
+                <span id="player-time-display" class="text-xs font-mono text-zinc-400 shrink-0">00:00.0 / 00:00.0</span>
+              </div>
+              <p id="player-track-title" class="text-xs sm:text-sm font-medium text-zinc-200 truncate mt-1">
+                トラックまたは完成音声の再生待機中
+              </p>
             </div>
-            <p id="player-track-title" class="text-xs sm:text-sm font-medium text-zinc-200 truncate mt-1">
-              トラックまたは完成音声の再生待機中
-            </p>
+          </div>
+
+          <div class="flex items-center gap-2 sm:w-36 shrink-0">
+            <i class="fa-solid fa-volume-high text-xs text-zinc-400"></i>
+            <input id="player-volume" type="range" min="0" max="1" step="0.01" value="0.9"
+              aria-label="試聴音量" class="w-full accent-indigo-500 cursor-pointer" />
           </div>
         </div>
 
-        <div class="flex items-center gap-2 sm:w-36 shrink-0">
-          <i class="fa-solid fa-volume-high text-xs text-zinc-400"></i>
-          <input id="player-volume" type="range" min="0" max="1" step="0.01" value="0.9"
-            aria-label="試聴音量" class="w-full accent-indigo-500 cursor-pointer" />
+        <!-- シークバー -->
+        <div class="flex items-center gap-2.5 pt-0.5">
+          <span id="player-seek-current" class="text-[11px] font-mono text-zinc-400 w-14 shrink-0">00:00.0</span>
+          <input id="player-seek-bar" type="range" min="0" max="100" step="0.1" value="0" disabled
+            aria-label="再生位置シークバー"
+            class="flex-1 h-2 rounded-lg accent-indigo-500 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed" />
+          <span id="player-seek-duration" class="text-[11px] font-mono text-zinc-400 w-14 text-right shrink-0">00:00.0</span>
         </div>
       </div>
     </section>
@@ -492,8 +503,10 @@
       gapRemainingSec: 0,
       gapTimerId: null,
       gapIntervalId: null,
+      isSeeking: false,
       resultUrl: null,
       resultFilename: null,
+      resultDuration: 0,
       ffmpeg: null,
       ffmpegLoaded: false,
       isProcessing: false,
@@ -549,6 +562,9 @@
       playerTimeDisplay: document.getElementById('player-time-display'),
       playerTrackTitle: document.getElementById('player-track-title'),
       playerVolume: document.getElementById('player-volume'),
+      playerSeekBar: document.getElementById('player-seek-bar'),
+      playerSeekCurrent: document.getElementById('player-seek-current'),
+      playerSeekDuration: document.getElementById('player-seek-duration'),
     };
 
     const audioPlayer = new Audio();
@@ -685,6 +701,9 @@
 
       el.gapValueLabel.textContent = `${settings.gapSec.toFixed(1)} 秒`;
       updateSummaryAndButtons();
+      if (!state.isSeeking) {
+        updateSeekBarFromPlayer();
+      }
     }
 
     function computeTotalDuration() {
@@ -692,6 +711,126 @@
       const { gapSec } = getSettings();
       const gapsDur = state.tracks.length > 1 ? (state.tracks.length - 1) * gapSec : 0;
       return tracksDur + gapsDur;
+    }
+
+    function getQueueTimelineSegments() {
+      const { gapSec } = getSettings();
+      const segments = [];
+      let cursor = 0;
+
+      for (let i = 0; i < state.tracks.length; i++) {
+        const track = state.tracks[i];
+        const dur = Number.isFinite(track.duration) && track.duration > 0 ? track.duration : 0;
+        segments.push({
+          type: 'track',
+          trackIndex: i,
+          track,
+          start: cursor,
+          end: cursor + dur,
+          duration: dur,
+        });
+        cursor += dur;
+
+        if (gapSec > 0 && i < state.tracks.length - 1) {
+          segments.push({
+            type: 'gap',
+            nextTrackIndex: i + 1,
+            nextTrack: state.tracks[i + 1],
+            start: cursor,
+            end: cursor + gapSec,
+            duration: gapSec,
+          });
+          cursor += gapSec;
+        }
+      }
+
+      return { segments, totalDuration: cursor };
+    }
+
+    function getCurrentQueueTimelinePosition() {
+      const { segments, totalDuration } = getQueueTimelineSegments();
+      if (state.isInGapPause) {
+        const gapSeg = segments.find((s) => s.type === 'gap' && s.nextTrackIndex === state.previewQueueIndex + 1);
+        if (gapSeg) {
+          const elapsedInGap = Math.max(0, Math.min(gapSeg.duration, gapSeg.duration - state.gapRemainingSec));
+          return { current: gapSeg.start + elapsedInGap, duration: totalDuration };
+        }
+      }
+      const trackSeg = segments.find((s) => s.type === 'track' && s.trackIndex === state.previewQueueIndex);
+      const base = trackSeg ? trackSeg.start : 0;
+      const curInTrack = Math.max(0, audioPlayer.currentTime || 0);
+      return { current: Math.min(totalDuration, base + curInTrack), duration: totalDuration };
+    }
+
+    function getActiveDurationForSeek() {
+      if (state.isPlayingResult) {
+        if (Number.isFinite(audioPlayer.duration) && audioPlayer.duration > 0) {
+          return audioPlayer.duration;
+        }
+        return state.resultDuration || 0;
+      }
+      if (state.isPreviewQueue) {
+        return computeTotalDuration();
+      }
+      if (state.playingTrackId) {
+        if (Number.isFinite(audioPlayer.duration) && audioPlayer.duration > 0) {
+          return audioPlayer.duration;
+        }
+        return state.tracks.find((t) => t.id === state.playingTrackId)?.duration || 0;
+      }
+      if (state.tracks.length > 0) {
+        const sel = state.tracks.find((t) => t.id === state.selectedTrackId) || state.tracks[0];
+        return sel?.duration || 0;
+      }
+      if (state.resultUrl) {
+        return state.resultDuration || 0;
+      }
+      return 0;
+    }
+
+    function updateSeekUI(currentSec, durationSec) {
+      const validDur = Number.isFinite(durationSec) && durationSec > 0 ? durationSec : 0;
+      const validCur = Math.max(0, Math.min(validDur > 0 ? validDur : 0, Number.isFinite(currentSec) ? currentSec : 0));
+
+      el.playerSeekCurrent.textContent = formatTime(validCur);
+      el.playerSeekDuration.textContent = validDur > 0 ? formatTime(validDur) : '--:--.-';
+
+      const canSeek = validDur > 0 && (
+        state.playingTrackId !== null ||
+        state.isPlayingResult ||
+        state.isPreviewQueue ||
+        state.tracks.length > 0 ||
+        Boolean(state.resultUrl)
+      );
+
+      el.playerSeekBar.disabled = !canSeek;
+      el.playerSeekBar.min = '0';
+      el.playerSeekBar.max = validDur > 0 ? String(validDur) : '100';
+      el.playerSeekBar.value = String(validCur);
+    }
+
+    function updateSeekBarFromPlayer() {
+      if (state.isPlayingResult) {
+        const dur = Number.isFinite(audioPlayer.duration) && audioPlayer.duration > 0
+          ? audioPlayer.duration
+          : state.resultDuration;
+        updateSeekUI(audioPlayer.currentTime || 0, dur);
+        return;
+      }
+      if (state.isPreviewQueue) {
+        const { current, duration } = getCurrentQueueTimelinePosition();
+        updateSeekUI(current, duration);
+        return;
+      }
+      if (state.playingTrackId) {
+        const dur = Number.isFinite(audioPlayer.duration) && audioPlayer.duration > 0
+          ? audioPlayer.duration
+          : (state.tracks.find((t) => t.id === state.playingTrackId)?.duration || 0);
+        updateSeekUI(audioPlayer.currentTime || 0, dur);
+        return;
+      }
+      const dur = getActiveDurationForSeek();
+      updateSeekUI(0, dur);
     }
 
     function updateSummaryAndButtons() {
@@ -748,11 +887,61 @@
         el.playerModeTag.className = 'text-[10px] font-mono uppercase tracking-wider px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400';
         el.playerTrackTitle.textContent = 'トラックまたは完成音声の再生待機中';
         el.playerTimeDisplay.textContent = '00:00.0 / 00:00.0';
+        updateSeekBarFromPlayer();
         renderTrackList();
       }
     }
 
-    async function playSingleTrack(trackId, fromQueue = false) {
+    function enterGapSegment(gapSeg, shouldAutoPlay) {
+      clearGapTimers();
+      state.isInGapPause = true;
+      state.previewQueueIndex = gapSeg.nextTrackIndex - 1;
+      state.playingTrackId = null;
+      audioPlayer.pause();
+
+      const elapsedBefore = Math.max(0, Math.min(gapSeg.duration, (parseFloat(el.playerSeekBar.value) || gapSeg.start) - gapSeg.start));
+      const remaining = Math.max(0.05, gapSeg.duration - elapsedBefore);
+      state.gapRemainingSec = remaining;
+
+      renderTrackList();
+      el.playerModeTag.textContent = 'SILENCE GAP';
+      el.playerModeTag.className = 'text-[10px] font-mono uppercase tracking-wider px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30';
+      el.playerTrackTitle.textContent = `無音待機中（次: ${gapSeg.nextTrack.name}）`;
+
+      const updateGapReadout = () => {
+        const { current, duration } = getCurrentQueueTimelinePosition();
+        el.playerTimeDisplay.textContent = `${formatTime(current)} / ${formatTime(duration)}`;
+        if (!state.isSeeking) {
+          updateSeekUI(current, duration);
+        }
+      };
+
+      updateGapReadout();
+
+      if (!shouldAutoPlay) {
+        el.iconPlayerToggle.className = 'fa-solid fa-play text-sm';
+        return;
+      }
+
+      el.iconPlayerToggle.className = 'fa-solid fa-pause text-sm';
+      const tickStart = performance.now();
+      state.gapIntervalId = setInterval(() => {
+        const elapsed = (performance.now() - tickStart) / 1000;
+        state.gapRemainingSec = Math.max(0, remaining - elapsed);
+        updateGapReadout();
+      }, 100);
+
+      state.gapTimerId = setTimeout(() => {
+        clearGapTimers();
+        if (state.isPreviewQueue && state.tracks[gapSeg.nextTrackIndex]) {
+          playSingleTrack(state.tracks[gapSeg.nextTrackIndex].id, true, 0, true);
+        } else {
+          stopPlayback(true);
+        }
+      }, remaining * 1000);
+    }
+
+    async function playSingleTrack(trackId, fromQueue = false, seekOffsetSec = 0, autoPlay = true) {
       const idx = state.tracks.findIndex((t) => t.id === trackId);
       if (idx < 0) return;
       const track = state.tracks[idx];
@@ -766,25 +955,67 @@
       }
       state.previewQueueIndex = idx;
 
-      audioPlayer.src = track.objectUrl;
-      audioPlayer.currentTime = 0;
+      const needsSrcSwitch = audioPlayer.src !== track.objectUrl;
+      if (needsSrcSwitch) {
+        audioPlayer.src = track.objectUrl;
+      }
+
+      const applySeek = () => {
+        const maxDur = Number.isFinite(audioPlayer.duration) && audioPlayer.duration > 0
+          ? audioPlayer.duration
+          : track.duration;
+        const clamped = maxDur > 0 ? Math.max(0, Math.min(maxDur - 0.05, seekOffsetSec)) : Math.max(0, seekOffsetSec);
+        try {
+          audioPlayer.currentTime = clamped;
+        } catch (_) {}
+      };
+
+      if (needsSrcSwitch) {
+        await new Promise((resolve) => {
+          const onMeta = () => {
+            audioPlayer.removeEventListener('loadedmetadata', onMeta);
+            resolve();
+          };
+          const onErr = () => {
+            audioPlayer.removeEventListener('error', onErr);
+            resolve();
+          };
+          audioPlayer.addEventListener('loadedmetadata', onMeta, { once: true });
+          audioPlayer.addEventListener('error', onErr, { once: true });
+          setTimeout(resolve, 1500);
+        });
+      }
+      applySeek();
 
       el.btnPlayerToggle.disabled = false;
       el.btnPlayerStop.disabled = false;
-      el.iconPlayerToggle.className = 'fa-solid fa-pause text-sm';
+      el.iconPlayerToggle.className = autoPlay ? 'fa-solid fa-pause text-sm' : 'fa-solid fa-play text-sm';
       el.playerModeTag.textContent = fromQueue ? `QUEUE ${idx + 1}/${state.tracks.length}` : `TRACK #${idx + 1}`;
       el.playerModeTag.className = 'text-[10px] font-mono uppercase tracking-wider px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-500/30';
       el.playerTrackTitle.textContent = track.name;
-      el.playerTimeDisplay.textContent = `00:00.0 / ${formatTime(track.duration)}`;
+
+      if (fromQueue) {
+        const { current, duration } = getCurrentQueueTimelinePosition();
+        el.playerTimeDisplay.textContent = `${formatTime(current)} / ${formatTime(duration)}`;
+        updateSeekUI(current, duration);
+      } else {
+        const dur = Number.isFinite(audioPlayer.duration) && audioPlayer.duration > 0 ? audioPlayer.duration : track.duration;
+        el.playerTimeDisplay.textContent = `${formatTime(audioPlayer.currentTime || 0)} / ${formatTime(dur)}`;
+        updateSeekUI(audioPlayer.currentTime || 0, dur);
+      }
 
       updateSummaryAndButtons();
       renderTrackList();
 
-      try {
-        await audioPlayer.play();
-      } catch (err) {
-        console.error('Playback failed:', err);
-        stopPlayback(true);
+      if (autoPlay) {
+        try {
+          await audioPlayer.play();
+        } catch (err) {
+          console.error('Playback failed:', err);
+          stopPlayback(true);
+        }
+      } else {
+        audioPlayer.pause();
       }
     }
 
@@ -799,17 +1030,17 @@
       const startIdx = state.selectedTrackId
         ? Math.max(0, state.tracks.findIndex((t) => t.id === state.selectedTrackId))
         : 0;
-      playSingleTrack(state.tracks[startIdx].id, true);
+      playSingleTrack(state.tracks[startIdx].id, true, 0, true);
     }
 
-    async function playResultAudio() {
+    async function playResultAudio(seekOffsetSec = null, autoPlay = true) {
       if (!state.resultUrl) return;
-      if (state.isPlayingResult && !audioPlayer.paused) {
-        audioPlayer.pause();
-        el.iconPlayerToggle.className = 'fa-solid fa-play text-sm';
-        return;
-      }
-      if (state.isPlayingResult && audioPlayer.paused) {
+      if (state.isPlayingResult && seekOffsetSec === null) {
+        if (!audioPlayer.paused) {
+          audioPlayer.pause();
+          el.iconPlayerToggle.className = 'fa-solid fa-play text-sm';
+          return;
+        }
         try {
           await audioPlayer.play();
           el.iconPlayerToggle.className = 'fa-solid fa-pause text-sm';
@@ -817,37 +1048,166 @@
         return;
       }
 
-      stopPlayback(false);
-      state.isPlayingResult = true;
-      audioPlayer.src = state.resultUrl;
-      audioPlayer.currentTime = 0;
+      const wasResultActive = state.isPlayingResult;
+      if (!wasResultActive) {
+        stopPlayback(false);
+        state.isPlayingResult = true;
+        audioPlayer.src = state.resultUrl;
+        await new Promise((resolve) => {
+          if (Number.isFinite(audioPlayer.duration) && audioPlayer.duration > 0) {
+            state.resultDuration = audioPlayer.duration;
+            resolve();
+            return;
+          }
+          const onMeta = () => {
+            if (Number.isFinite(audioPlayer.duration) && audioPlayer.duration > 0) {
+              state.resultDuration = audioPlayer.duration;
+            }
+            resolve();
+          };
+          audioPlayer.addEventListener('loadedmetadata', onMeta, { once: true });
+          audioPlayer.addEventListener('error', resolve, { once: true });
+          setTimeout(resolve, 1500);
+        });
+      }
+
+      if (typeof seekOffsetSec === 'number' && Number.isFinite(seekOffsetSec)) {
+        const dur = Number.isFinite(audioPlayer.duration) && audioPlayer.duration > 0
+          ? audioPlayer.duration
+          : state.resultDuration;
+        audioPlayer.currentTime = dur > 0 ? Math.max(0, Math.min(dur - 0.05, seekOffsetSec)) : Math.max(0, seekOffsetSec);
+      } else if (!wasResultActive) {
+        audioPlayer.currentTime = 0;
+      }
 
       el.btnPlayerToggle.disabled = false;
       el.btnPlayerStop.disabled = false;
-      el.iconPlayerToggle.className = 'fa-solid fa-pause text-sm';
       el.playerModeTag.textContent = 'OUTPUT';
       el.playerModeTag.className = 'text-[10px] font-mono uppercase tracking-wider px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30';
       el.playerTrackTitle.textContent = state.resultFilename || '結合済み音声';
-      el.playerTimeDisplay.textContent = '00:00.0 / --:--.-';
+
+      const dur = Number.isFinite(audioPlayer.duration) && audioPlayer.duration > 0
+        ? audioPlayer.duration
+        : state.resultDuration;
+      el.playerTimeDisplay.textContent = `${formatTime(audioPlayer.currentTime || 0)} / ${dur > 0 ? formatTime(dur) : '--:--.-'}`;
+      updateSeekUI(audioPlayer.currentTime || 0, dur);
 
       updateSummaryAndButtons();
       renderTrackList();
 
-      try {
-        await audioPlayer.play();
-      } catch (err) {
-        console.error('Result playback error:', err);
-        stopPlayback(true);
+      if (autoPlay) {
+        try {
+          await audioPlayer.play();
+          el.iconPlayerToggle.className = 'fa-solid fa-pause text-sm';
+        } catch (err) {
+          console.error('Result playback error:', err);
+          stopPlayback(true);
+        }
+      } else {
+        el.iconPlayerToggle.className = 'fa-solid fa-play text-sm';
       }
     }
 
+    async function seekToTime(targetSec) {
+      const clampedTarget = Math.max(0, Number.isFinite(targetSec) ? targetSec : 0);
+
+      if (state.isPlayingResult) {
+        const shouldPlay = !audioPlayer.paused;
+        await playResultAudio(clampedTarget, shouldPlay);
+        return;
+      }
+
+      if (state.isPreviewQueue) {
+        const wasPlaying = !audioPlayer.paused || state.isInGapPause;
+        const { segments, totalDuration } = getQueueTimelineSegments();
+        if (segments.length === 0) return;
+
+        if (clampedTarget >= totalDuration) {
+          stopPlayback(true);
+          return;
+        }
+
+        const seg = segments.find((s) => clampedTarget >= s.start && clampedTarget < s.end) || segments[segments.length - 1];
+        if (seg.type === 'gap') {
+          el.playerSeekBar.value = String(clampedTarget);
+          enterGapSegment(seg, wasPlaying);
+        } else {
+          const offset = Math.max(0, clampedTarget - seg.start);
+          await playSingleTrack(seg.track.id, true, offset, wasPlaying);
+        }
+        return;
+      }
+
+      if (state.playingTrackId) {
+        const dur = Number.isFinite(audioPlayer.duration) && audioPlayer.duration > 0
+          ? audioPlayer.duration
+          : (state.tracks.find((t) => t.id === state.playingTrackId)?.duration || 0);
+        const nextTime = dur > 0 ? Math.min(dur - 0.05, clampedTarget) : clampedTarget;
+        try {
+          audioPlayer.currentTime = nextTime;
+        } catch (_) {}
+        el.playerTimeDisplay.textContent = `${formatTime(nextTime)} / ${formatTime(dur)}`;
+        updateSeekUI(nextTime, dur);
+        return;
+      }
+
+      if (state.tracks.length > 0) {
+        const targetTrack = state.tracks.find((t) => t.id === state.selectedTrackId) || state.tracks[0];
+        await playSingleTrack(targetTrack.id, false, clampedTarget, false);
+        return;
+      }
+
+      if (state.resultUrl) {
+        await playResultAudio(clampedTarget, false);
+      }
+    }
+
+    el.playerSeekBar.addEventListener('pointerdown', () => {
+      state.isSeeking = true;
+    });
+
+    el.playerSeekBar.addEventListener('input', () => {
+      state.isSeeking = true;
+      const val = parseFloat(el.playerSeekBar.value) || 0;
+      const dur = getActiveDurationForSeek();
+      el.playerSeekCurrent.textContent = formatTime(val);
+      el.playerTimeDisplay.textContent = `${formatTime(val)} / ${dur > 0 ? formatTime(dur) : '--:--.-'}`;
+    });
+
+    el.playerSeekBar.addEventListener('change', async () => {
+      const val = parseFloat(el.playerSeekBar.value) || 0;
+      state.isSeeking = false;
+      await seekToTime(val);
+    });
+
+    window.addEventListener('pointerup', () => {
+      if (state.isSeeking) {
+        state.isSeeking = false;
+        updateSeekBarFromPlayer();
+      }
+    });
+
     audioPlayer.addEventListener('timeupdate', () => {
       if (state.isInGapPause) return;
+      if (state.isPreviewQueue) {
+        const { current, duration } = getCurrentQueueTimelinePosition();
+        el.playerTimeDisplay.textContent = `${formatTime(current)} / ${formatTime(duration)}`;
+        if (!state.isSeeking) {
+          updateSeekUI(current, duration);
+        }
+        return;
+      }
+
       const cur = audioPlayer.currentTime || 0;
       const dur = Number.isFinite(audioPlayer.duration) && audioPlayer.duration > 0
         ? audioPlayer.duration
-        : (state.tracks.find((t) => t.id === state.playingTrackId)?.duration || 0);
-      el.playerTimeDisplay.textContent = `${formatTime(cur)} / ${formatTime(dur)}`;
+        : (state.isPlayingResult
+            ? state.resultDuration
+            : (state.tracks.find((t) => t.id === state.playingTrackId)?.duration || 0));
+      el.playerTimeDisplay.textContent = `${formatTime(cur)} / ${dur > 0 ? formatTime(dur) : '--:--.-'}`;
+      if (!state.isSeeking) {
+        updateSeekUI(cur, dur);
+      }
     });
 
     audioPlayer.addEventListener('pause', () => {
@@ -866,34 +1226,14 @@
         if (nextIdx < state.tracks.length) {
           const { gapSec } = getSettings();
           if (gapSec > 0) {
-            state.isInGapPause = true;
-            state.gapRemainingSec = gapSec;
-            state.playingTrackId = null;
-            renderTrackList();
-            el.playerModeTag.textContent = 'SILENCE GAP';
-            el.playerModeTag.className = 'text-[10px] font-mono uppercase tracking-wider px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30';
-            el.playerTrackTitle.textContent = `無音待機中（次: ${state.tracks[nextIdx].name}）`;
-            el.playerTimeDisplay.textContent = `残り ${state.gapRemainingSec.toFixed(1)}s`;
-
-            const tickStart = performance.now();
-            state.gapIntervalId = setInterval(() => {
-              const elapsed = (performance.now() - tickStart) / 1000;
-              const rem = Math.max(0, gapSec - elapsed);
-              state.gapRemainingSec = rem;
-              el.playerTimeDisplay.textContent = `残り ${rem.toFixed(1)}s`;
-            }, 100);
-
-            state.gapTimerId = setTimeout(() => {
-              clearGapTimers();
-              if (state.isPreviewQueue && state.tracks[nextIdx]) {
-                playSingleTrack(state.tracks[nextIdx].id, true);
-              } else {
-                stopPlayback(true);
-              }
-            }, gapSec * 1000);
-            return;
+            const { segments } = getQueueTimelineSegments();
+            const gapSeg = segments.find((s) => s.type === 'gap' && s.nextTrackIndex === nextIdx);
+            if (gapSeg) {
+              enterGapSegment(gapSeg, true);
+              return;
+            }
           }
-          playSingleTrack(state.tracks[nextIdx].id, true);
+          playSingleTrack(state.tracks[nextIdx].id, true, 0, true);
           return;
         }
       }
@@ -968,6 +1308,9 @@
         }
         renderTrackList();
         updateSummaryAndButtons();
+        if (!state.playingTrackId && !state.isPlayingResult && !state.isPreviewQueue) {
+          updateSeekBarFromPlayer();
+        }
       }
     }
 
@@ -1001,6 +1344,9 @@
       }
       renderTrackList();
       updateSummaryAndButtons();
+      if (!state.playingTrackId && !state.isPlayingResult && !state.isPreviewQueue) {
+        updateSeekBarFromPlayer();
+      }
     }
 
     function reverseTracks() {
@@ -1022,6 +1368,7 @@
       state.selectedTrackId = null;
       renderTrackList();
       updateSummaryAndButtons();
+      updateSeekBarFromPlayer();
     }
 
     function renderTrackList() {
@@ -1103,6 +1450,9 @@
           if (e.target.closest('button')) return;
           state.selectedTrackId = item.dataset.trackId;
           renderTrackList();
+          if (!state.playingTrackId && !state.isPlayingResult && !state.isPreviewQueue) {
+            updateSeekBarFromPlayer();
+          }
         });
 
         item.addEventListener('dragstart', (e) => {
@@ -1153,7 +1503,7 @@
             } else if (state.playingTrackId === id && audioPlayer.paused) {
               audioPlayer.play().catch(() => {});
             } else {
-              playSingleTrack(id, false);
+              playSingleTrack(id, false, 0, true);
             }
           } else if (action === 'up' && idx > 0) {
             moveTrack(idx, idx - 1);
@@ -1371,6 +1721,7 @@
         const resultUrl = URL.createObjectURL(blob);
         state.resultUrl = resultUrl;
         state.resultFilename = outputFilename;
+        state.resultDuration = await probeMediaDuration(resultUrl);
 
         el.progressPercentText.textContent = '100%';
         el.progressBarFill.style.width = '100%';
@@ -1381,6 +1732,7 @@
         el.btnDownloadResult.download = outputFilename;
         el.resultPanel.classList.remove('hidden');
         el.logPanel.classList.remove('hidden');
+        updateSeekBarFromPlayer();
 
         for (const name of writtenInputNames) {
           try { await ffmpeg.deleteFile(name); } catch (_) {}
@@ -1485,12 +1837,20 @@
 
     el.btnMerge.addEventListener('click', mergeTracks);
 
-    el.btnPlayResult.addEventListener('click', playResultAudio);
+    el.btnPlayResult.addEventListener('click', () => playResultAudio(null, true));
 
     el.btnPlayerToggle.addEventListener('click', async () => {
       if (state.isPlayingResult) {
-        await playResultAudio();
+        await playResultAudio(null, true);
         return;
+      }
+      if (state.isPreviewQueue && state.isInGapPause) {
+        const { segments } = getQueueTimelineSegments();
+        const gapSeg = segments.find((s) => s.type === 'gap' && s.nextTrackIndex === state.previewQueueIndex + 1);
+        if (gapSeg) {
+          enterGapSegment(gapSeg, true);
+          return;
+        }
       }
       if (state.playingTrackId) {
         if (audioPlayer.paused) {
@@ -1502,9 +1862,9 @@
       }
       if (state.tracks.length > 0) {
         const targetId = state.selectedTrackId || state.tracks[0].id;
-        await playSingleTrack(targetId, false);
+        await playSingleTrack(targetId, false, 0, true);
       } else if (state.resultUrl) {
-        await playResultAudio();
+        await playResultAudio(null, true);
       }
     });
 
@@ -1533,6 +1893,7 @@
     syncCodecUI();
     renderTrackList();
     updateSummaryAndButtons();
+    updateSeekBarFromPlayer();
   </script>
 </body>
 </html>
