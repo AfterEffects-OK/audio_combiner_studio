@@ -1342,20 +1342,16 @@
         './core/worker.js',
         `${workerEsmBase}worker.js`,
         'text/javascript',
-        (code) => code
-          .replaceAll('./const.js', `${workerEsmBase}const.js`)
-          .replaceAll('./errors.js', `${workerEsmBase}errors.js`)
+        (code) => code.replace(/from\s+["']\.\/([^"']+)["']/g, `from "${workerEsmBase}$1"`)
       );
-
       const coreURL = await loadAssetAsBlobUrl(
         './core/ffmpeg-core.js',
-        'https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.6/dist/umd/ffmpeg-core.js',
+        'https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.6/dist/esm/ffmpeg-core.js',
         'text/javascript'
       );
-
       const wasmURL = await loadAssetAsBlobUrl(
         './core/ffmpeg-core.wasm',
-        'https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.6/dist/umd/ffmpeg-core.wasm',
+        'https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.6/dist/esm/ffmpeg-core.wasm',
         'application/wasm'
       );
 
