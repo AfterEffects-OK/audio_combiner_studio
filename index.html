@@ -704,6 +704,7 @@
       isPlayingResult: false,
       isPreviewQueue: false,
       previewQueueIndex: 0,
+      isSwitchingTrack: false,
       isInGapPause: false,
       gapRemainingSec: 0,
       gapTimerId: null,
@@ -974,6 +975,40 @@
         return true;
       }
       return false;
+    }
+
+    /**
+     * 結合キュー（#track-list-container）内の指定トラック行へ自動スクロールする
+     * ページ全体のスクロール位置は動かさず、キュー一覧のスクロール領域内だけを調整する
+     */
+    function scrollTrackRowIntoView(trackId, { behavior = 'smooth', onlyIfOutOfView = true } = {}) {
+      const container = el.trackList;
+      if (!container || container.classList.contains('hidden')) return;
+
+      const row = container.querySelector(`.track-item[data-track-id="${CSS.escape(trackId)}"]`);
+      if (!row) return;
+
+      const containerRect = container.getBoundingClientRect();
+      const rowRect = row.getBoundingClientRect();
+
+      if (onlyIfOutOfView) {
+        const padding = 12;
+        const isVisible =
+          rowRect.top >= containerRect.top + padding &&
+          rowRect.bottom <= containerRect.bottom - padding;
+        if (isVisible) return;
+      }
+
+      const offsetWithinContainer = rowRect.top - containerRect.top;
+      const targetScrollTop = Math.max(
+        0,
+        container.scrollTop + offsetWithinContainer - Math.min(48, container.clientHeight * 0.15)
+      );
+
+      container.scrollTo({
+        top: targetScrollTop,
+        behavior,
+      });
     }
 
     function updateShortcutTargetIndicator() {
@@ -1621,6 +1656,10 @@
         ? (audioPlayer.currentTime || 0)
         : null;
 
+      if (playhead !== null) {
+        followPlayheadInZoomedView(track, playhead);
+      }
+
       const canvas = row.querySelector('canvas.waveform-canvas');
       if (canvas) {
         renderZoomedWaveformCanvas(canvas, track, trim, playhead);
@@ -1808,6 +1847,7 @@
       state.isPlayingResult = false;
       state.isPreviewQueue = false;
       state.previewQueueIndex = 0;
+      state.isSwitchingTrack = false;
       state.boundaryCheck = null;
 
       if (resetUI) {
@@ -1818,6 +1858,7 @@
         el.playerModeTag.className = 'text-[10px] font-mono uppercase tracking-wider px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400';
         el.playerTrackTitle.textContent = 'トラックまたは完成音声の再生待機中';
         el.playerTimeDisplay.textContent = '00:00.00 / 00:00.00';
+        updateSummaryAndButtons();
         updateSeekBarFromPlayer();
         renderPlayerWaveform();
         renderTrackList();
@@ -1840,6 +1881,8 @@
       state.gapRemainingSec = remaining;
 
       renderTrackList();
+      scrollTrackRowIntoView(gapSeg.nextTrack.id, { behavior: 'smooth', onlyIfOutOfView: true });
+
       el.playerModeTag.textContent = 'SILENCE GAP';
       el.playerModeTag.className = 'text-[10px] font-mono uppercase tracking-wider px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30';
       el.playerTrackTitle.textContent = `無音待機中（次: ${gapSeg.nextTrack.name}）`;
@@ -1880,66 +1923,79 @@
 
     async function playSingleTrack(trackId, fromQueue = false, seekOffsetSec = 0, autoPlay = true) {
       const idx = state.tracks.findIndex((t) => t.id === trackId);
-      if (idx < 0) return;
+      if (idx < 0) {
+        stopPlayback(true);
+        return;
+      }
       const track = state.tracks[idx];
       const trim = getTrackTrimRange(track);
 
-      clearGapTimers();
-      state.boundaryCheck = null;
-      state.isPlayingResult = false;
-      state.playingTrackId = track.id;
-      state.selectedTrackId = track.id;
-      if (!fromQueue) {
-        state.isPreviewQueue = false;
-      }
-      state.previewQueueIndex = idx;
-
-      const needsSrcSwitch = audioPlayer.src !== track.objectUrl;
-      if (needsSrcSwitch) {
-        audioPlayer.src = track.objectUrl;
-        audioPlayer.load();
-        await waitForAudioMetadata(audioPlayer);
-      } else if (audioPlayer.readyState < 1) {
-        await waitForAudioMetadata(audioPlayer);
-      }
-
-      const clampedOffset = Math.max(0, Math.min(trim.duration, seekOffsetSec));
-      const absoluteTarget = Math.min(
-        trim.end > 0 ? trim.end : (track.duration || trim.start + clampedOffset),
-        trim.start + clampedOffset
-      );
-      const appliedTime = setAudioTimeImmediate(audioPlayer, absoluteTarget, track.duration);
-      const relPos = Math.max(0, Math.min(trim.duration, appliedTime - trim.start));
-
-      el.btnPlayerToggle.disabled = false;
-      el.btnPlayerStop.disabled = false;
-      el.iconPlayerToggle.className = autoPlay ? 'fa-solid fa-pause text-sm' : 'fa-solid fa-play text-sm';
-      el.playerModeTag.textContent = fromQueue ? `QUEUE ${idx + 1}/${state.tracks.length}` : `TRACK #${idx + 1}`;
-      el.playerModeTag.className = 'text-[10px] font-mono uppercase tracking-wider px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-500/30';
-      el.playerTrackTitle.textContent = `${track.name} (${formatTime(trim.start)}〜${formatTime(trim.end)})`;
-
-      if (fromQueue) {
-        const { current, duration } = getCurrentQueueTimelinePosition();
-        el.playerTimeDisplay.textContent = `${formatTime(current)} / ${formatTime(duration)}`;
-        updateSeekUI(current, duration);
-      } else {
-        el.playerTimeDisplay.textContent = `${formatTime(relPos)} / ${formatTime(trim.duration)}`;
-        updateSeekUI(relPos, trim.duration);
-      }
-
-      updateSummaryAndButtons();
-      renderTrackList();
-      renderPlayerWaveform();
-
-      if (autoPlay) {
-        try {
-          await audioPlayer.play();
-        } catch (err) {
-          console.error('Playback failed:', err);
-          stopPlayback(true);
+      state.isSwitchingTrack = true;
+      try {
+        clearGapTimers();
+        state.boundaryCheck = null;
+        state.isPlayingResult = false;
+        state.playingTrackId = track.id;
+        state.selectedTrackId = track.id;
+        if (!fromQueue) {
+          state.isPreviewQueue = false;
         }
-      } else {
-        audioPlayer.pause();
+        state.previewQueueIndex = idx;
+
+        const needsSrcSwitch = audioPlayer.src !== track.objectUrl;
+        if (needsSrcSwitch) {
+          audioPlayer.pause();
+          audioPlayer.src = track.objectUrl;
+          audioPlayer.load();
+          await waitForAudioMetadata(audioPlayer);
+        } else if (audioPlayer.readyState < 1) {
+          await waitForAudioMetadata(audioPlayer);
+        }
+
+        const clampedOffset = Math.max(0, Math.min(trim.duration, seekOffsetSec));
+        const absoluteTarget = Math.min(
+          trim.end > 0 ? trim.end : (track.duration || trim.start + clampedOffset),
+          trim.start + clampedOffset
+        );
+        const appliedTime = setAudioTimeImmediate(audioPlayer, absoluteTarget, track.duration);
+        const relPos = Math.max(0, Math.min(trim.duration, appliedTime - trim.start));
+
+        el.btnPlayerToggle.disabled = false;
+        el.btnPlayerStop.disabled = false;
+        el.iconPlayerToggle.className = autoPlay ? 'fa-solid fa-pause text-sm' : 'fa-solid fa-play text-sm';
+        el.playerModeTag.textContent = fromQueue ? `QUEUE ${idx + 1}/${state.tracks.length}` : `TRACK #${idx + 1}`;
+        el.playerModeTag.className = 'text-[10px] font-mono uppercase tracking-wider px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-500/30';
+        el.playerTrackTitle.textContent = `${track.name} (${formatTime(trim.start)}〜${formatTime(trim.end)})`;
+
+        if (fromQueue) {
+          const { current, duration } = getCurrentQueueTimelinePosition();
+          el.playerTimeDisplay.textContent = `${formatTime(current)} / ${formatTime(duration)}`;
+          updateSeekUI(current, duration);
+        } else {
+          el.playerTimeDisplay.textContent = `${formatTime(relPos)} / ${formatTime(trim.duration)}`;
+          updateSeekUI(relPos, trim.duration);
+        }
+
+        updateSummaryAndButtons();
+        renderTrackList();
+        renderPlayerWaveform();
+
+        if (fromQueue) {
+          scrollTrackRowIntoView(track.id, { behavior: 'smooth', onlyIfOutOfView: true });
+        }
+
+        if (autoPlay) {
+          try {
+            await audioPlayer.play();
+          } catch (err) {
+            console.error('Playback failed:', err);
+            stopPlayback(true);
+          }
+        } else {
+          audioPlayer.pause();
+        }
+      } finally {
+        state.isSwitchingTrack = false;
       }
     }
 
@@ -1961,52 +2017,58 @@
       );
 
       stopPlayback(false);
-      state.isPlayingResult = false;
-      state.isPreviewQueue = false;
-      state.playingTrackId = track.id;
-      state.selectedTrackId = track.id;
-      state.boundaryCheck = {
-        trackId: track.id,
-        boundaryType,
-        anchorSec,
-        startSec: playStartSec,
-        endSec: playEndSec,
-      };
-
-      if (audioPlayer.src !== track.objectUrl) {
-        audioPlayer.src = track.objectUrl;
-        audioPlayer.load();
-        await waitForAudioMetadata(audioPlayer);
-      } else if (audioPlayer.readyState < 1) {
-        await waitForAudioMetadata(audioPlayer);
-      }
-
-      const appliedTime = setAudioTimeImmediate(audioPlayer, playStartSec, maxDuration);
-      focusViewAroundSec(track, anchorSec);
-
-      el.btnPlayerToggle.disabled = false;
-      el.btnPlayerStop.disabled = false;
-      el.iconPlayerToggle.className = 'fa-solid fa-pause text-sm';
-
-      const sideLabel = boundaryType === 'start' ? '開始境界' : '終了境界';
-      el.playerModeTag.textContent = `CHECK ${boundaryType.toUpperCase()}`;
-      el.playerModeTag.className = 'text-[10px] font-mono uppercase tracking-wider px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/30';
-      el.playerTrackTitle.textContent = `${track.name} — ${sideLabel}前後 (${formatTime(playStartSec)}〜${formatTime(playEndSec)})`;
-
-      const winDur = Math.max(0.05, playEndSec - playStartSec);
-      const relPos = Math.max(0, Math.min(winDur, appliedTime - playStartSec));
-      el.playerTimeDisplay.textContent = `${formatTime(relPos)} / ${formatTime(winDur)}`;
-      updateSeekUI(relPos, winDur);
-      updateSummaryAndButtons();
-      renderTrackList();
-      renderPlayerWaveform();
-
+      state.isSwitchingTrack = true;
       try {
-        await audioPlayer.play();
-      } catch (err) {
-        console.error('Boundary preview failed:', err);
-        state.boundaryCheck = null;
-        stopPlayback(true);
+        state.isPlayingResult = false;
+        state.isPreviewQueue = false;
+        state.playingTrackId = track.id;
+        state.selectedTrackId = track.id;
+        state.boundaryCheck = {
+          trackId: track.id,
+          boundaryType,
+          anchorSec,
+          startSec: playStartSec,
+          endSec: playEndSec,
+        };
+
+        if (audioPlayer.src !== track.objectUrl) {
+          audioPlayer.pause();
+          audioPlayer.src = track.objectUrl;
+          audioPlayer.load();
+          await waitForAudioMetadata(audioPlayer);
+        } else if (audioPlayer.readyState < 1) {
+          await waitForAudioMetadata(audioPlayer);
+        }
+
+        const appliedTime = setAudioTimeImmediate(audioPlayer, playStartSec, maxDuration);
+        focusViewAroundSec(track, anchorSec);
+
+        el.btnPlayerToggle.disabled = false;
+        el.btnPlayerStop.disabled = false;
+        el.iconPlayerToggle.className = 'fa-solid fa-pause text-sm';
+
+        const sideLabel = boundaryType === 'start' ? '開始境界' : '終了境界';
+        el.playerModeTag.textContent = `CHECK ${boundaryType.toUpperCase()}`;
+        el.playerModeTag.className = 'text-[10px] font-mono uppercase tracking-wider px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/30';
+        el.playerTrackTitle.textContent = `${track.name} — ${sideLabel}前後 (${formatTime(playStartSec)}〜${formatTime(playEndSec)})`;
+
+        const winDur = Math.max(0.05, playEndSec - playStartSec);
+        const relPos = Math.max(0, Math.min(winDur, appliedTime - playStartSec));
+        el.playerTimeDisplay.textContent = `${formatTime(relPos)} / ${formatTime(winDur)}`;
+        updateSeekUI(relPos, winDur);
+        updateSummaryAndButtons();
+        renderTrackList();
+        renderPlayerWaveform();
+
+        try {
+          await audioPlayer.play();
+        } catch (err) {
+          console.error('Boundary preview failed:', err);
+          state.boundaryCheck = null;
+          stopPlayback(true);
+        }
+      } finally {
+        state.isSwitchingTrack = false;
       }
     }
 
@@ -2198,7 +2260,7 @@
     });
 
     audioPlayer.addEventListener('timeupdate', () => {
-      if (state.isInGapPause) return;
+      if (state.isInGapPause || state.isSwitchingTrack) return;
 
       if (state.boundaryCheck && state.playingTrackId === state.boundaryCheck.trackId) {
         const bc = state.boundaryCheck;
@@ -2228,7 +2290,8 @@
         const activeTrack = state.tracks.find((t) => t.id === state.playingTrackId);
         if (activeTrack) {
           const trim = getTrackTrimRange(activeTrack);
-          if (trim.end > trim.start && (audioPlayer.currentTime || 0) >= trim.end) {
+          if (trim.end > trim.start && (audioPlayer.currentTime || 0) >= trim.end - 0.01) {
+            audioPlayer.pause();
             audioPlayer.dispatchEvent(new Event('ended'));
             return;
           }
@@ -2282,6 +2345,8 @@
     });
 
     audioPlayer.addEventListener('ended', () => {
+      if (state.isSwitchingTrack) return;
+
       if (state.isPreviewQueue) {
         const nextIdx = state.previewQueueIndex + 1;
         if (nextIdx < state.tracks.length) {
